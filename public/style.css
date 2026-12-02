@@ -221,7 +221,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   position: relative; height: 46px; border: 0; background: none; cursor: pointer;
   display: grid; place-items: center; color: var(--navy-2); border-radius: 24px; margin: 0 2px;
 }
-.tb svg { width: 32px; height: 32px; stroke-width: 1.8; }
+.tb-ico {
+  display: block; width: 31px; height: 31px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+  transition: transform .2s;
+}
+.tb[data-tab="convs"] .tb-ico { width: 30px; height: 30px; }
+.tb[data-tab="profile"] .tb-ico { width: 27px; height: 27px; }
+.tb:active .tb-ico { transform: scale(.9); }
 .tb.active {
   color: #1b4f8a;
   background:
