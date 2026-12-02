@@ -98,6 +98,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(178,113,252,
 .btn-primary:disabled { opacity: .6; cursor: wait; }
 .btn-small { flex: none; border: 1px solid var(--border); background: var(--glass-strong); color: var(--accent); border-radius: 6px; padding: 0 10px; font: inherit; font-size: 13px; cursor: pointer; margin-top: 3px; }
 .link { background: none; border: 0; color: var(--accent); font: inherit; margin-top: 12px; cursor: pointer; text-decoration: underline; }
+.link.small { display: block; margin: 6px auto 0; font-size: 13px; }
+.notice { color: var(--online); }
 .error { color: var(--busy); min-height: 1.2em; font-size: 13px; margin: 0 0 8px; }
 
 /* Moi */

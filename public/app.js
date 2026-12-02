@@ -1,7 +1,10 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
+// À lire avant que Supabase ne nettoie l'adresse : arrive-t-on depuis le lien « mot de passe oublié » ?
+let recovering = /type=recovery/.test(location.hash);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') { recovering = true; showReset(); } });
 const $ = (id) => document.getElementById(id);
 
 const STATUS_LABEL = { online: 'En ligne', busy: 'Occupé', away: 'Absent', offline: 'Hors ligne' };
@@ -81,14 +84,14 @@ $('login-form').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, err = $('login-error');
   const email = f.email.value.trim().toLowerCase(), password = f.password.value, status = f.status.value;
-  err.textContent = ''; $('login-submit').disabled = true;
+  err.textContent = ''; err.classList.remove('notice'); $('login-submit').disabled = true;
   try {
     if (signup) {
       let { data, error } = await sb.auth.signUp({ email, password });
       if (error && /already registered|already exists/i.test(error.message)) {
         // L'e-mail a déjà un compte (par ex. créé par une autre app du même projet) : on s'y connecte.
         const r = await sb.auth.signInWithPassword({ email, password });
-        if (r.error) throw new Error('Cet e-mail a déjà un compte (le même que ton autre app). Connecte-toi avec le mot de passe de ce compte.');
+        if (r.error) throw new Error('Cet e-mail a déjà un compte (le même que ton autre app). Connecte-toi avec le mot de passe de ce compte, ou touche « Mot de passe oublié ? ».');
         data = r.data; error = null;
       }
       if (error) throw error;
@@ -111,7 +114,39 @@ $('login-form').onsubmit = async (e) => {
   }
 };
 
+/* ---------- mot de passe oublié ---------- */
+$('forgot').onclick = async () => {
+  const err = $('login-error'), email = $('login-form').email.value.trim().toLowerCase();
+  err.classList.remove('notice');
+  if (!email) { err.textContent = 'Tape d\'abord ton adresse e-mail ci-dessus, puis appuie de nouveau ici.'; return; }
+  $('forgot').disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('forgot').disabled = false;
+  if (error) { err.textContent = translateError(error.message); return; }
+  err.classList.add('notice');
+  err.textContent = `E-mail envoyé à ${email} ! Ouvre le lien qu'il contient sur cet appareil (pense à vérifier les spams).`;
+};
+
+function showReset() {
+  $('login').classList.add('hidden'); $('app').classList.add('hidden'); $('chat').classList.add('hidden');
+  $('reset').classList.remove('hidden');
+}
+
+$('reset-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $('reset-error');
+  err.textContent = '';
+  const { error } = await sb.auth.updateUser({ password: e.target.password.value });
+  if (error) { err.textContent = translateError(error.message); return; }
+  recovering = false;
+  history.replaceState(null, '', location.pathname);
+  $('reset').classList.add('hidden');
+  start('online');
+};
+
 function translateError(m = '') {
+  if (/should be different/i.test(m)) return 'Choisis un mot de passe différent de l\'ancien.';
+  if (/expired|invalid.*(link|token)|otp/i.test(m)) return 'Ce lien a expiré. Redemande un e-mail depuis « Mot de passe oublié ? ».';
   if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
   if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/at least 6/i.test(m)) return 'Le mot de passe doit faire au moins 6 caractères.';
@@ -178,9 +213,12 @@ $('my-avatar').onclick = () => updateMe({ avatar: AVATARS[(AVATARS.indexOf(me.av
 
 /* ---------- contacts ---------- */
 async function loadContacts() {
+  if (!me) return;
   const { data: rows } = await sb.from('wz_contacts').select('*');
+  if (!me) return;
   const ids = [...new Set((rows ?? []).map((r) => (r.requester === me.id ? r.addressee : r.requester)))];
   const { data: profs } = ids.length ? await sb.from('wz_profiles').select('*').in('id', ids) : { data: [] };
+  if (!me) return;
   contacts = (rows ?? []).map((r) => ({
     profile: profs.find((p) => p.id === (r.requester === me.id ? r.addressee : r.requester)),
     status: r.status, requester: r.requester,
@@ -201,6 +239,7 @@ function contactRow(p) {
 }
 
 function renderContacts() {
+  if (!me) return;
   const box = $('contacts');
   box.innerHTML = '';
   const accepted = contacts.filter((c) => c.status === 'accepted').map((c) => c.profile);
@@ -268,6 +307,7 @@ async function connectRealtime() {
   presenceChannel = sb.channel('wz-presence', { config: { presence: { key: me.id } } });
   presenceChannel
     .on('presence', { event: 'sync' }, () => {
+      if (!me || !presenceChannel) return;
       const state = presenceChannel.presenceState();
       const before = new Map(online);
       online.clear();
@@ -299,6 +339,7 @@ async function connectRealtime() {
   dbChannel = sb.channel('wz-db')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wz_messages', filter: `recipient=eq.${me.id}` }, ({ new: m }) => onIncoming(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wz_contacts' }, (ev) => {
+      if (!me) return;
       const r = ev.new?.requester ? ev.new : ev.old;
       if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('MSG', 'Nouvelle demande d\'ajout !'); }
       loadContacts();
@@ -312,6 +353,7 @@ async function connectRealtime() {
 let presenceReady = false;
 
 function onIncoming(m) {
+  if (!me) return;
   const p = profileOf(m.sender);
   if (m.kind === 'wizz') { doShake(); sounds.wizz(); }
   else sounds.message();
@@ -420,4 +462,5 @@ $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
 /* ---------- lancement ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const { data: { session } } = await sb.auth.getSession();
-if (session) start(); else showLogin();
+if (recovering && session) showReset();
+else if (session) start(); else showLogin();
