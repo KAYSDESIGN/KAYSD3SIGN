@@ -12,6 +12,8 @@ const AVATARS = ['🦋', '🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🦄',
 const EMOTICONS = { ':)': '😊', ':-)': '😊', ':D': '😃', ':-D': '😃', ';)': '😉', ';-)': '😉', ':(': '😞', ':-(': '😞', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', '(L)': '❤️', '(l)': '❤️', '(U)': '💔', '(K)': '💋', '(Y)': '👍', '(N)': '👎', ':@': '😠', "8)": '😎', ':$': '😳', ":'(": '😢', '(H)': '😎', '(F)': '🌹', '(*)': '⭐', '(8)': '🎵', '(^)': '🎂', '(G)': '🎁' };
 const EMO_PANEL = ['😊', '😃', '😉', '😛', '😮', '😞', '😢', '😠', '😳', '😎', '🥰', '😂', '🤔', '😴', '🙄', '😇', '❤️', '💔', '💋', '👍', '👎', '🌹', '⭐', '🎵', '🎂', '🎁', '☕', '🍕', '🎉', '🔥', '💤', '👋'];
 
+// Mode démo (?demo) : l'écran d'accueil rempli avec des contacts d'exemple, sans connexion.
+const DEMO = new URLSearchParams(location.search).has('demo');
 let me = null;            // ma ligne wz_profiles
 let contacts = [];        // [{ profile, status: 'pending'|'accepted', requester }]
 const online = new Map(); // id -> statut annoncé en direct
@@ -26,7 +28,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>
 const emoRe = new RegExp(Object.keys(EMOTICONS).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const render = (s) => esc(s).replace(emoRe, (m) => EMOTICONS[m] ?? m);
 const fmtTime = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const isMobile = () => matchMedia('(max-width: 860px)').matches;
+const isMobile = () => matchMedia('(pointer: coarse)').matches;
 
 function liveStatus(id) {
   if (id === me?.id) return me.status;
@@ -54,16 +56,25 @@ const sounds = {
   wizz: () => tone([[180, 0.08], [140, 0.08], [180, 0.08], [140, 0.08], [180, 0.08], [140, 0.2]]),
 };
 
+/* ---------- avatars ---------- */
+const isImg = (a) => /[/.]/.test(a || '');
+const hueOf = (id = '') => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 200);
+function avatar(p, size) {
+  const st = liveStatus(p.id);
+  const inner = isImg(p.avatar) ? `<img src="${esc(p.avatar)}" alt="">` : esc(p.avatar || (p.pseudo || '?')[0].toUpperCase());
+  return `<span class="ava" style="${size ? `--s:${size}px;` : ''}--h:${hueOf(p.id)}"><span class="ph">${inner}</span><i class="led" data-s="${st}"></i></span>`;
+}
+
 /* ---------- notifications ---------- */
-function toast(title, html, onClick) {
+function toast(title, html, onClick, who) {
   const el = document.createElement('div');
-  el.className = 'toast';
-  el.innerHTML = `<div class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""><span>${esc(title)}</span></div><div class="body">${html}</div>`;
+  el.className = 'toast glass';
+  el.innerHTML = `${who ? avatar(who) : '<img class="mini" src="logo.png" alt="">'}<span>${html}</span>`;
   el.onclick = () => { el.remove(); onClick?.(); };
   $('toasts').append(el);
   setTimeout(() => el.remove(), 6000);
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-    const n = new Notification(title, { body: el.querySelector('.body').textContent, icon: 'icon-180.png' });
+    const n = new Notification(title, { body: el.textContent, icon: 'icon-180.png' });
     n.onclick = () => { window.focus(); onClick?.(); };
   }
 }
@@ -160,11 +171,14 @@ function translateError(m = '') {
   return m || 'Une erreur est survenue.';
 }
 
-$('logout').onclick = async () => {
+$('logout').onclick = logout;
+async function logout() {
+  closeSheet();
+  if (DEMO) { location.href = location.pathname; return; }
   await stop();
   await sb.auth.signOut();
   showLogin();
-};
+}
 
 function showLogin() {
   $('app').classList.add('hidden'); $('chat').classList.add('hidden'); $('login').classList.remove('hidden');
@@ -182,13 +196,18 @@ async function start(statusAtLogin) {
   me = prof;
   if (statusAtLogin && statusAtLogin !== me.status) await updateMe({ status: statusAtLogin });
 
-  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-  renderMe();
+  showApp();
   await loadContacts();
   await connectRealtime();
   if ('Notification' in window && Notification.permission === 'default') {
     document.addEventListener('click', () => Notification.requestPermission(), { once: true });
   }
+}
+
+function showApp() {
+  $('login').classList.add('hidden'); $('reset').classList.add('hidden'); $('app').classList.remove('hidden');
+  renderMe();
+  renderContacts();
 }
 
 async function stop() {
@@ -198,28 +217,57 @@ async function stop() {
 }
 
 /* ---------- mon profil ---------- */
+function statusButtons(box) {
+  box.innerHTML = Object.entries(STATUS_LABEL).map(([k, v]) =>
+    `<button type="button" data-v="${k}" aria-pressed="${me.status === k}"><i class="led" data-s="${k}"></i>${k === 'offline' ? 'Invisible' : v}</button>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('button'); if (b) updateMe({ status: b.dataset.v }); };
+}
+function avatarButtons(box) {
+  box.innerHTML = AVATARS.map((a) => `<button type="button" aria-pressed="${me.avatar === a}">${a}</button>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('button'); if (b) updateMe({ avatar: b.textContent }); };
+}
 function renderMe() {
-  $('my-avatar').textContent = me.avatar;
-  $('my-avatar').dataset.status = me.status;
-  $('my-pseudo').value = me.pseudo;
-  $('my-message').value = me.personal_message;
-  $('my-status').value = me.status;
+  if (!me) return;
+  $('my-avatar').innerHTML = avatar(me, 90);
+  $('my-name').innerHTML = render(me.pseudo);
+  $('my-pill').dataset.s = me.status;
+  $('my-pill').querySelector('.led').dataset.s = me.status;
+  $('my-status-label').textContent = STATUS_LABEL[me.status];
+  $('my-psm').innerHTML = render(me.personal_message || '');
+  $('my-psm').classList.toggle('hidden', !me.personal_message);
+  if (document.activeElement !== $('my-pseudo')) $('my-pseudo').value = me.pseudo;
+  if (document.activeElement !== $('my-message')) $('my-message').value = me.personal_message || '';
+  $('my-email').textContent = me.email ? `Connecté avec ${me.email}` : '';
+  statusButtons($('status-choice-profile'));
+  avatarButtons($('avatar-choice-profile'));
+  if (sheetKind === 'mood') openSheet('mood');
 }
 async function updateMe(patch) {
   Object.assign(me, patch);
   renderMe();
+  if (DEMO) return;
   await sb.from('wz_profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', me.id);
   if ('status' in patch) trackPresence();
 }
 $('my-pseudo').onchange = (e) => { const v = e.target.value.trim(); if (v) updateMe({ pseudo: v }); else renderMe(); };
 $('my-message').onchange = (e) => updateMe({ personal_message: e.target.value.trim() });
 for (const id of ['my-pseudo', 'my-message']) $(id).onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
-$('my-status').onchange = (e) => updateMe({ status: e.target.value });
-$('my-avatar').onclick = () => updateMe({ avatar: AVATARS[(AVATARS.indexOf(me.avatar) + 1) % AVATARS.length] });
+$('profile-card').onclick = () => switchTab('profile');
+
+/* ---------- onglets ---------- */
+let currentTab = 'friends';
+function switchTab(t) {
+  currentTab = t;
+  for (const b of document.querySelectorAll('.tb')) b.classList.toggle('active', b.dataset.tab === t);
+  for (const id of ['friends', 'convs', 'profile']) $(`tab-${id}`).classList.toggle('hidden', id !== t);
+  if (t === 'convs') loadConversations();
+  scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll('.tb')) b.onclick = () => switchTab(b.dataset.tab);
 
 /* ---------- contacts ---------- */
 async function loadContacts() {
-  if (!me) return;
+  if (!me || DEMO) return;
   const { data: rows } = await sb.from('wz_contacts').select('*');
   if (!me) return;
   const ids = [...new Set((rows ?? []).map((r) => (r.requester === me.id ? r.addressee : r.requester)))];
@@ -232,75 +280,141 @@ async function loadContacts() {
   renderContacts();
 }
 
-function contactRow(p) {
-  const st = liveStatus(p.id), n = unread.get(p.id);
+function contactRow(p, sub) {
+  const n = unread.get(p.id);
   const b = document.createElement('button');
-  b.className = 'contact' + (st === 'offline' ? ' offline' : '');
-  b.innerHTML = `<span class="avatar" data-status="${st}">${esc(p.avatar)}</span>
-    <span class="info"><div><span class="pseudo">${render(p.pseudo)}</span> <small>(${STATUS_LABEL[st]})</small></div>
-    ${p.personal_message ? `<div class="psm">${render(p.personal_message)}</div>` : ''}</span>
-    ${n ? `<span class="badge">${n}</span>` : ''}`;
+  b.className = 'row';
+  b.innerHTML = `${avatar(p)}<span class="row-main"><div class="row-name">${render(p.pseudo)}</div>${sub ? `<div class="row-sub">${sub}</div>` : ''}</span>
+    ${n ? `<span class="count">${n}</span>` : ''}<svg class="chev"><use href="#i-chevron"/></svg>`;
   b.onclick = () => openConversation(p.id);
   return b;
 }
 
+const GROUPS = [
+  { key: 'online', title: 'En ligne', match: (s) => s === 'online' },
+  { key: 'busy', title: 'Occupés', match: (s) => s === 'busy' || s === 'away' },
+  { key: 'offline', title: 'Hors ligne', match: (s) => s === 'offline' },
+];
+
 function renderContacts() {
   if (!me) return;
-  const box = $('contacts');
+  const box = $('groups');
   box.innerHTML = '';
   const accepted = contacts.filter((c) => c.status === 'accepted').map((c) => c.profile);
-  const incoming = contacts.filter((c) => c.status === 'pending' && c.requester !== me.id);
-  const outgoing = contacts.filter((c) => c.status === 'pending' && c.requester === me.id);
-  const on = accepted.filter((p) => liveStatus(p.id) !== 'offline').sort((a, b) => a.pseudo.localeCompare(b.pseudo));
-  const off = accepted.filter((p) => liveStatus(p.id) === 'offline').sort((a, b) => a.pseudo.localeCompare(b.pseudo));
-
-  const title = (t) => { const d = document.createElement('div'); d.className = 'group-title'; d.textContent = t; box.append(d); };
-
-  if (incoming.length) {
-    title(`Demandes d'ajout (${incoming.length})`);
-    for (const c of incoming) {
-      const d = document.createElement('div'); d.className = 'request';
-      d.innerHTML = `<span><b>${render(c.profile.pseudo)}</b> (${esc(c.profile.email)}) veut t'ajouter</span>`;
-      const ok = document.createElement('button'); ok.textContent = 'Accepter';
-      ok.onclick = async () => { await sb.from('wz_contacts').update({ status: 'accepted' }).match({ requester: c.profile.id, addressee: me.id }); loadContacts(); };
-      const no = document.createElement('button'); no.textContent = 'Refuser';
-      no.onclick = async () => { await sb.from('wz_contacts').delete().match({ requester: c.profile.id, addressee: me.id }); loadContacts(); };
-      d.append(ok, no); box.append(d);
-    }
+  if (!accepted.length) {
+    const e = document.createElement('div');
+    e.className = 'empty-card glass';
+    e.innerHTML = 'Ta liste d\'amis est vide pour l\'instant.<button class="btn-primary" type="button">Ajouter un ami</button>';
+    e.querySelector('button').onclick = () => openSheet('notif');
+    box.append(e);
   }
-  title(`En ligne (${on.length})`);
-  on.forEach((p) => box.append(contactRow(p)));
-  if (!accepted.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Ajoute tes amis avec leur adresse e-mail ci-dessus.'; box.append(e); }
-  title(`Hors ligne (${off.length})`);
-  off.forEach((p) => box.append(contactRow(p)));
-  if (outgoing.length) {
-    title('En attente');
-    for (const c of outgoing) {
-      const d = document.createElement('div'); d.className = 'request';
-      d.innerHTML = `<span>${esc(c.profile.email)} n'a pas encore accepté</span>`;
-      const x = document.createElement('button'); x.textContent = 'Annuler';
-      x.onclick = async () => { await sb.from('wz_contacts').delete().match({ requester: me.id, addressee: c.profile.id }); loadContacts(); };
-      d.append(x); box.append(d);
-    }
+  for (const g of GROUPS) {
+    const list = accepted.filter((p) => g.match(liveStatus(p.id)));
+    if (!accepted.length || (!list.length && !DEMO)) continue;
+    const sec = document.createElement('section');
+    sec.className = 'group glass'; sec.dataset.g = g.key;
+    sec.innerHTML = `<div class="group-head"><i class="led" data-s="${g.key}"></i>${g.title}</div><div class="group-list"></div>`;
+    const ul = sec.querySelector('.group-list');
+    list.forEach((p) => ul.append(contactRow(p)));
+    box.append(sec);
   }
-  const total = [...unread.values()].reduce((a, b) => a + b, 0);
-  document.title = total ? `(${total}) MSG` : 'MSG';
+  updateBadges();
 }
 
-$('add-form').onsubmit = async (e) => {
+function updateBadges() {
+  if (!me) return;
+  const requests = contacts.filter((c) => c.status === 'pending' && c.requester !== me.id).length;
+  const totalUnread = [...unread.values()].reduce((a, b) => a + b, 0);
+  $('notif-badge').textContent = requests;
+  $('notif-badge').classList.toggle('hidden', !requests);
+  $('conv-badge').classList.toggle('hidden', !totalUnread);
+  document.title = totalUnread ? `(${totalUnread}) MSG` : 'MSG';
+  if (sheetKind === 'notif') openSheet('notif');
+}
+
+/* ---------- conversations ---------- */
+async function loadConversations() {
+  const box = $('conv-list');
+  if (DEMO) { box.innerHTML = '<div class="empty-line">Tes conversations apparaîtront ici.</div>'; return; }
+  if (!me) return;
+  const { data } = await sb.from('wz_messages').select('*').order('created_at', { ascending: false }).limit(300);
+  if (!me || currentTab !== 'convs') return;
+  const last = new Map();
+  for (const m of data ?? []) { const other = m.sender === me.id ? m.recipient : m.sender; if (!last.has(other)) last.set(other, m); }
+  box.innerHTML = '';
+  for (const [id, m] of last) {
+    const p = profileOf(id); if (!p) continue;
+    const prefix = m.sender === me.id ? 'Toi : ' : '';
+    const txt = m.kind === 'wizz' ? '⚡ Wizz !' : render(m.body.slice(0, 80));
+    const row = contactRow(p, prefix + txt);
+    row.querySelector('.row-main').insertAdjacentHTML('afterend', `<span class="row-time">${fmtTime(m.created_at)}</span>`);
+    box.append(row);
+  }
+  if (!box.children.length) box.innerHTML = '<div class="empty-line">Aucune conversation pour l\'instant. Touche un ami pour lui écrire !</div>';
+}
+
+/* ---------- feuilles du bas ---------- */
+let sheetKind = null;
+function openSheet(kind) {
+  sheetKind = kind;
+  const body = $('sheet-body');
+  $('sheet').classList.remove('hidden');
+  if (kind === 'notif') {
+    $('sheet-title').textContent = 'Notifications';
+    const incoming = contacts.filter((c) => c.status === 'pending' && c.requester !== me.id);
+    const outgoing = contacts.filter((c) => c.status === 'pending' && c.requester === me.id);
+    body.innerHTML = `
+      <div class="sheet-section">Ajouter un ami</div>
+      <form class="row-form" id="add-form"><input type="email" name="email" required autocapitalize="off" placeholder="Son adresse e-mail"><button class="chip ok" type="submit">Ajouter</button></form>
+      <div class="sheet-section">Demandes reçues</div>
+      ${incoming.length ? incoming.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${render(c.profile.pseudo)}<small>${esc(c.profile.email)}</small></div><button class="chip ok" data-act="accept">Accepter</button><button class="chip" data-act="refuse">Refuser</button></div>`).join('') : '<div class="empty-line" style="padding-left:0">Aucune nouvelle demande.</div>'}
+      ${outgoing.length ? `<div class="sheet-section">En attente</div>${outgoing.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${esc(c.profile.email)}<small>n'a pas encore accepté</small></div><button class="chip" data-act="cancel">Annuler</button></div>`).join('')}` : ''}`;
+    $('add-form').onsubmit = addFriend;
+    body.onclick = async (e) => {
+      const b = e.target.closest('[data-act]'); if (!b || DEMO) return;
+      const id = b.closest('.req').dataset.id;
+      if (b.dataset.act === 'accept') await sb.from('wz_contacts').update({ status: 'accepted' }).match({ requester: id, addressee: me.id });
+      if (b.dataset.act === 'refuse') await sb.from('wz_contacts').delete().match({ requester: id, addressee: me.id });
+      if (b.dataset.act === 'cancel') await sb.from('wz_contacts').delete().match({ requester: me.id, addressee: id });
+      loadContacts();
+    };
+  } else if (kind === 'mood') {
+    $('sheet-title').textContent = 'Mon statut';
+    body.innerHTML = '<div class="status-choice" id="sc"></div><div class="sheet-section">Mon avatar</div><div class="emoji-grid" id="ac"></div>';
+    statusButtons($('sc')); avatarButtons($('ac'));
+    body.onclick = null;
+  } else if (kind === 'settings') {
+    $('sheet-title').textContent = 'Paramètres';
+    body.innerHTML = `<p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
+      <button class="btn-ghost" id="s-profile" type="button">Modifier mon profil</button>
+      <div style="height:10px"></div>
+      <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
+    $('s-profile').onclick = () => { closeSheet(); switchTab('profile'); };
+    $('s-logout').onclick = logout;
+    body.onclick = null;
+  }
+}
+function closeSheet() { sheetKind = null; $('sheet').classList.add('hidden'); }
+$('sheet').onclick = (e) => { if (e.target.closest('[data-close]')) closeSheet(); };
+$('btn-notif').onclick = () => openSheet('notif');
+$('btn-mood').onclick = () => openSheet('mood');
+$('btn-settings').onclick = () => openSheet('settings');
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+async function addFriend(e) {
   e.preventDefault();
+  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour ajouter des amis.');
   const email = e.target.email.value.trim().toLowerCase();
   if (email === me.email) return toast('MSG', 'Tu ne peux pas t\'ajouter toi-même 😉');
   const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
   if (!p) return toast('MSG', `Aucun compte MSG pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
-  const existing = contacts.find((c) => c.profile.id === p.id);
-  if (existing) return toast('MSG', 'Ce contact est déjà dans ta liste.');
+  if (contacts.find((c) => c.profile.id === p.id)) return toast('MSG', 'Ce contact est déjà dans ta liste.');
   const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: p.id });
   if (error) return toast('MSG', esc(error.message));
-  e.target.reset();
+  closeSheet();
   toast('MSG', `Demande envoyée à <b>${esc(email)}</b> !`);
   loadContacts();
-};
+}
 
 /* ---------- temps réel ---------- */
 function trackPresence() {
@@ -322,7 +436,7 @@ async function connectRealtime() {
         const p = profileOf(id);
         if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady) {
           sounds.login();
-          toast('MSG', `<span class="avatar" data-status="${online.get(id)}">${esc(p.avatar)}</span><span><b>${render(p.pseudo)}</b> vient de se connecter.</span>`, () => openConversation(id));
+          toast('MSG', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
         }
       }
       presenceReady = true;
@@ -347,7 +461,7 @@ async function connectRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wz_contacts' }, (ev) => {
       if (!me) return;
       const r = ev.new?.requester ? ev.new : ev.old;
-      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('MSG', 'Nouvelle demande d\'ajout !'); }
+      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('MSG', 'Nouvelle demande d\'ajout !', () => openSheet('notif')); }
       loadContacts();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wz_profiles' }, ({ new: p }) => {
@@ -369,13 +483,14 @@ function onIncoming(m) {
   } else {
     unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
     renderContacts();
+    if (currentTab === 'convs') loadConversations();
     const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz !' : `dit : ${render(m.body.slice(0, 80))}`;
-    toast(p?.pseudo ?? 'MSG', `<span class="avatar" data-status="${liveStatus(m.sender)}">${esc(p?.avatar ?? '💬')}</span><span><b>${render(p?.pseudo ?? '')}</b> ${txt}</span>`, () => openConversation(m.sender));
+    toast(p?.pseudo ?? 'MSG', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
 
 function doShake() {
-  const el = openChat ? $('chat') : $('app');
+  const el = openChat ? $('chat') : document.body;
   el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   navigator.vibrate?.([80, 40, 80, 40, 120]);
 }
@@ -384,13 +499,13 @@ function doShake() {
 function renderChatHead() {
   const p = profileOf(openChat); if (!p) return;
   const st = liveStatus(p.id);
-  $('chat-title').textContent = `${p.pseudo} — Conversation`;
-  $('chat-avatar').textContent = p.avatar; $('chat-avatar').dataset.status = st;
-  $('chat-pseudo').innerHTML = `${render(p.pseudo)} <small>(${STATUS_LABEL[st]})</small>`;
-  $('chat-psm').innerHTML = render(p.personal_message || '');
+  $('chat-avatar').innerHTML = avatar(p);
+  $('chat-pseudo').innerHTML = render(p.pseudo);
+  $('chat-psm').innerHTML = p.personal_message ? render(p.personal_message) : STATUS_LABEL[st];
 }
 
 async function openConversation(id) {
+  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour discuter avec tes amis.');
   openChat = id; unread.delete(id); renderContacts();
   $('chat').classList.remove('hidden');
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
@@ -427,8 +542,10 @@ function appendMessage(m) {
   box.scrollTop = box.scrollHeight;
 }
 
-function closeChat() { openChat = null; $('chat').classList.add('hidden'); $('emo-panel').classList.add('hidden'); }
-$('chat-close').onclick = closeChat;
+function closeChat() {
+  openChat = null; $('chat').classList.add('hidden'); $('emo-panel').classList.add('hidden');
+  if (currentTab === 'convs') loadConversations();
+}
 $('chat-back').onclick = closeChat;
 
 async function send(kind, body = '') {
@@ -468,5 +585,19 @@ $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
 /* ---------- lancement ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const { data: { session } } = await sb.auth.getSession();
-if (recovering && session) showReset();
+if (DEMO) startDemo();
+else if (recovering && session) showReset();
 else if (session) start(); else showLogin();
+
+function startDemo() {
+  const p = (id, pseudo, status, avatarUrl, msg = '') => ({ id, pseudo, status, avatar: avatarUrl, personal_message: msg, email: '' });
+  me = p('demo-me', 'Kevin', 'online', 'demo/kevin.jpg', 'Toujours partant pour un bon moment !');
+  const list = [
+    p('d1', 'Cindy', 'online', 'demo/cindy.jpg'), p('d2', 'Momo', 'online', 'demo/momo.jpg'),
+    p('d3', 'Sandra', 'busy', 'demo/sandra.jpg'), p('d4', 'Alex', 'busy', 'demo/alex.jpg'),
+    p('d5', 'Léa', 'offline', 'L'), p('d6', 'Thomas', 'offline', 'T'),
+  ];
+  for (const c of list) online.set(c.id, c.status);
+  contacts = list.map((profile) => ({ profile, status: 'accepted', requester: me.id }));
+  showApp();
+}

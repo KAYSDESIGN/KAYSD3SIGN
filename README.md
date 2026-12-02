@@ -3,6 +3,8 @@
 **MSG**, la messagerie instantanée rétro (esprit années 2000, look « Frutiger Aero »), en version 2026.
 Web app gratuite, installable sur iPhone/Android depuis le navigateur.
 
+Aperçu de l'écran d'accueil avec des contacts d'exemple : ajouter `?demo` à l'adresse.
+
 ## Fonctionnalités
 - Comptes par e-mail + mot de passe, choix du statut à la connexion
 - Liste de contacts : En ligne / Hors ligne, demandes d'ajout par e-mail

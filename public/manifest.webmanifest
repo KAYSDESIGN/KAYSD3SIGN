@@ -1,12 +1,12 @@
 {
   "name": "MSG",
   "short_name": "MSG",
-  "description": "La messagerie instantanée rétro, version 2026.",
+  "description": "La messagerie instantanée conviviale, version 2026.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f9f6f4",
-  "theme_color": "#5a4cf8",
+  "background_color": "#dbe7fd",
+  "theme_color": "#d9e5fd",
   "lang": "fr",
   "icons": [
         { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

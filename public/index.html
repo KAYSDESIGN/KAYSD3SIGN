@@ -4,25 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MSG</title>
-  <meta name="description" content="MSG : la messagerie instantanée rétro, version 2026.">
-  <meta name="theme-color" content="#5a4cf8">
+  <meta name="description" content="MSG : la messagerie instantanée conviviale, version 2026.">
+  <meta name="theme-color" content="#d9e5fd">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MSG">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="sky"></div>
+  <div class="bg" aria-hidden="true"></div>
+
+  <!-- Icônes -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.6 8.5 2.6 8.5H3.4S6 15 6 8.5"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M8.2 14.2s1.4 2.2 3.8 2.2 3.8-2.2 3.8-2.2"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2.5h-.44a1.8 1.8 0 0 0-1.8 1.8v.16a1.8 1.8 0 0 1-.9 1.56l-.39.22a1.8 1.8 0 0 1-1.8 0l-.13-.07a1.8 1.8 0 0 0-2.46.66l-.22.38a1.8 1.8 0 0 0 .66 2.46l.13.09a1.8 1.8 0 0 1 .9 1.55v.46a1.8 1.8 0 0 1-.9 1.57l-.13.08a1.8 1.8 0 0 0-.66 2.46l.22.38a1.8 1.8 0 0 0 2.46.66l.13-.07a1.8 1.8 0 0 1 1.8 0l.39.22a1.8 1.8 0 0 1 .9 1.56v.16a1.8 1.8 0 0 0 1.8 1.8h.44a1.8 1.8 0 0 0 1.8-1.8v-.16a1.8 1.8 0 0 1 .9-1.56l.39-.22a1.8 1.8 0 0 1 1.8 0l.13.07a1.8 1.8 0 0 0 2.46-.66l.22-.39a1.8 1.8 0 0 0-.66-2.46l-.13-.07a1.8 1.8 0 0 1-.9-1.57v-.45a1.8 1.8 0 0 1 .9-1.57l.13-.08a1.8 1.8 0 0 0 .66-2.46l-.22-.38a1.8 1.8 0 0 0-2.46-.66l-.13.07a1.8 1.8 0 0 1-1.8 0l-.39-.22a1.8 1.8 0 0 1-.9-1.56v-.16a1.8 1.8 0 0 0-1.8-1.8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="16.8" cy="8.6" r="2.9" fill="currentColor" stroke="none"/><path d="M16.4 13.2c3.1 0 5.6 2.2 5.6 5.4v1.6h-4.6v-.9c0-2.4-.9-4.5-2.6-5.8.5-.2 1-.3 1.6-.3z" fill="currentColor" stroke="none"/><circle cx="9" cy="7.7" r="3.8" fill="currentColor" stroke="none"/><path d="M2 20.2c0-3.9 3.1-6.7 7-6.7s7 2.8 7 6.7v.6H2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 3.6c5 0 9.2 3.4 9.2 7.6s-4.1 7.6-9.2 7.6c-1 0-2-.1-2.9-.4l-4.5 2.9.9-4.3c-1.7-1.4-2.7-3.4-2.7-5.8C2.8 7 7 3.6 12 3.6z"/><path d="M8.2 11.3h.01M12 11.3h.01M15.8 11.3h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M4.2 20.6c0-3.9 3.5-6.6 7.8-6.6s7.8 2.7 7.8 6.6z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5.5l6.5 6.5L9 18.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5.5L8.5 12l6.5 6.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>
 
   <!-- Connexion -->
-  <main id="login" class="window hidden">
-    <header class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""> MSG</header>
-    <div class="login-body">
-      <div class="bubble-logo" aria-hidden="true"><img src="icon-512.png" alt=""></div>
-      <h1>MSG</h1>
+  <main id="login" class="screen auth hidden">
+    <div class="auth-card glass">
+      <img class="auth-logo" src="logo.png" alt="">
+      <h1 class="wordmark">MSG</h1>
       <p class="tagline">Tes potes. En direct. Comme avant.</p>
       <form id="login-form" autocomplete="on">
         <label>Adresse e-mail
@@ -32,7 +47,7 @@
           <span class="pw"><input type="password" name="password" required minlength="6" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" aria-label="Afficher le mot de passe">👁</button></span>
         </label>
         <label id="pseudo-field" class="hidden">Pseudo
-          <input type="text" name="pseudo" maxlength="60" placeholder="~*~ Ton pseudo ~*~">
+          <input type="text" name="pseudo" maxlength="60" placeholder="Ton pseudo">
         </label>
         <label>Se connecter en tant que
           <select name="status">
@@ -51,11 +66,10 @@
   </main>
 
   <!-- Nouveau mot de passe (après le lien reçu par e-mail) -->
-  <main id="reset" class="window hidden">
-    <header class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""> MSG</header>
-    <div class="login-body">
-      <div class="bubble-logo" aria-hidden="true"><img src="icon-512.png" alt=""></div>
-      <h1>Nouveau mot de passe</h1>
+  <main id="reset" class="screen auth hidden">
+    <div class="auth-card glass">
+      <img class="auth-logo" src="logo.png" alt="">
+      <h1 class="wordmark small">Nouveau mot de passe</h1>
       <p class="tagline">Choisis ton nouveau mot de passe.</p>
       <form id="reset-form">
         <label>Nouveau mot de passe
@@ -67,57 +81,83 @@
     </div>
   </main>
 
-  <!-- Liste de contacts -->
-  <main id="app" class="window hidden">
-    <header class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""> MSG
-      <button class="tb-btn" id="logout" title="Se déconnecter">Déconnexion</button>
+  <!-- Application -->
+  <main id="app" class="screen hidden">
+    <header class="top">
+      <div class="brand"><img src="logo.png" alt=""><span class="wordmark">MSG</span></div>
+      <div class="top-btns">
+        <button class="orb" id="btn-notif" aria-label="Notifications"><svg><use href="#i-bell"/></svg><span class="orb-badge hidden" id="notif-badge"></span></button>
+        <button class="orb" id="btn-mood" aria-label="Mon statut et mon humeur"><svg><use href="#i-smile"/></svg></button>
+        <button class="orb" id="btn-settings" aria-label="Paramètres"><svg><use href="#i-gear"/></svg></button>
+      </div>
     </header>
-    <section class="me">
-      <button class="avatar big" id="my-avatar" title="Changer d'avatar"></button>
-      <div class="me-info">
-        <div class="me-line">
-          <input id="my-pseudo" class="inline-edit pseudo" maxlength="60" aria-label="Ton pseudo">
-          <select id="my-status" aria-label="Ton statut">
-            <option value="online">(En ligne)</option>
-            <option value="busy">(Occupé)</option>
-            <option value="away">(Absent)</option>
-            <option value="offline">(Hors ligne)</option>
-          </select>
+
+    <!-- Onglet Amis (accueil) -->
+    <section class="tab" id="tab-friends">
+      <article class="profile-card glass" id="profile-card">
+        <div class="pc-avatar" id="my-avatar"></div>
+        <div class="pc-info">
+          <h2 id="my-name"></h2>
+          <span class="pill" id="my-pill"><i class="led"></i><span id="my-status-label"></span></span>
+          <p id="my-psm"></p>
         </div>
-        <input id="my-message" class="inline-edit psm" maxlength="140" placeholder="&lt;Tape ton message perso&gt;" aria-label="Message perso">
+      </article>
+      <div id="groups"></div>
+    </section>
+
+    <!-- Onglet Conversations -->
+    <section class="tab hidden" id="tab-convs">
+      <div class="group glass plain"><div class="group-list" id="conv-list"></div></div>
+    </section>
+
+    <!-- Onglet Profil -->
+    <section class="tab hidden" id="tab-profile">
+      <div class="glass form-card">
+        <label>Pseudo<input id="my-pseudo" maxlength="60"></label>
+        <label>Message perso<input id="my-message" maxlength="140" placeholder="Une phrase qui te ressemble"></label>
+        <div class="field-label">Statut</div>
+        <div class="status-choice" id="status-choice-profile"></div>
+        <div class="field-label">Avatar</div>
+        <div class="emoji-grid" id="avatar-choice-profile"></div>
+        <p class="account" id="my-email"></p>
+        <button class="btn-ghost danger" id="logout">Se déconnecter</button>
       </div>
     </section>
-    <form id="add-form" class="add">
-      <input type="email" name="email" required placeholder="Ajouter un contact (e-mail)">
-      <button class="btn-small" type="submit">+ Ajouter</button>
-    </form>
-    <section id="contacts" class="contacts"></section>
+
+    <nav class="tabbar glass" aria-label="Navigation">
+      <button class="tb active" data-tab="friends" aria-label="Amis"><svg><use href="#i-people"/></svg></button>
+      <button class="tb" data-tab="convs" aria-label="Conversations"><svg><use href="#i-chat"/></svg><span class="tb-badge hidden" id="conv-badge"></span></button>
+      <button class="tb" data-tab="profile" aria-label="Profil"><svg><use href="#i-user"/></svg></button>
+    </nav>
   </main>
 
-  <!-- Conversation -->
-  <section id="chat" class="window chat hidden" aria-live="polite">
-    <header class="titlebar">
-      <button class="tb-btn back" id="chat-back" aria-label="Retour">‹</button>
-      <span id="chat-title">Conversation</span>
-      <button class="tb-btn" id="chat-close" aria-label="Fermer">✕</button>
-    </header>
-    <div class="chat-head">
-      <span class="avatar" id="chat-avatar"></span>
-      <div>
-        <div id="chat-pseudo" class="pseudo"></div>
-        <div id="chat-psm" class="psm"></div>
-      </div>
+  <!-- Feuille du bas (notifications, humeur, paramètres) -->
+  <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel glass">
+      <div class="sheet-head"><h3 id="sheet-title"></h3><button class="orb small" data-close aria-label="Fermer"><svg><use href="#i-close"/></svg></button></div>
+      <div id="sheet-body"></div>
     </div>
+  </div>
+
+  <!-- Conversation -->
+  <section id="chat" class="screen chat hidden" aria-live="polite">
+    <header class="chat-head glass">
+      <button class="orb small" id="chat-back" aria-label="Retour"><svg><use href="#i-back"/></svg></button>
+      <div id="chat-avatar"></div>
+      <div class="chat-id">
+        <div id="chat-pseudo" class="name"></div>
+        <div id="chat-psm" class="sub"></div>
+      </div>
+    </header>
     <div id="messages" class="messages"></div>
     <div id="typing" class="typing"></div>
-    <div class="toolbar">
-      <button type="button" id="emo-btn" title="Émoticônes">😊</button>
-      <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz">⚡ Wizz!</button>
-    </div>
-    <div id="emo-panel" class="emo-panel hidden"></div>
-    <form id="send-form" class="send">
-      <textarea id="send-input" rows="2" maxlength="2000" placeholder="Écris ton message…"></textarea>
-      <button class="btn-primary" type="submit">Envoyer</button>
+    <div id="emo-panel" class="emo-panel glass hidden"></div>
+    <form id="send-form" class="composer glass">
+      <button type="button" id="emo-btn" class="orb small" aria-label="Émoticônes"><svg><use href="#i-smile"/></svg></button>
+      <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz">⚡ Wizz</button>
+      <textarea id="send-input" rows="1" maxlength="2000" placeholder="Message…"></textarea>
+      <button class="send-btn" type="submit" aria-label="Envoyer">➤</button>
     </form>
   </section>
 
