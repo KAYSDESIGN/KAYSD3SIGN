@@ -73,3 +73,28 @@ do $$ begin
     alter publication supabase_realtime add table public.wz_profiles; end if;
 end $$;
 alter table public.wz_contacts replica identity full;
+
+-- Photos de profil MSG : un dossier par utilisateur, lecture publique, écriture par le propriétaire seulement.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('wz-avatars', 'wz-avatars', true, 2097152, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists wz_avatars_read on storage.objects;
+create policy wz_avatars_read on storage.objects for select to authenticated
+  using (bucket_id = 'wz-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists wz_avatars_insert on storage.objects;
+create policy wz_avatars_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'wz-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists wz_avatars_update on storage.objects;
+create policy wz_avatars_update on storage.objects for update to authenticated
+  using (bucket_id = 'wz-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists wz_avatars_delete on storage.objects;
+create policy wz_avatars_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'wz-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- L'avatar est soit un emoji, soit une photo stockée dans wz-avatars.
+alter table public.wz_profiles drop constraint if exists wz_profiles_avatar_check;
+alter table public.wz_profiles add constraint wz_profiles_avatar_check check (
+  char_length(avatar) <= 16
+  or avatar like 'https://lsaztmwydeuvavtehihi.supabase.co/storage/v1/object/public/wz-avatars/%'
+);

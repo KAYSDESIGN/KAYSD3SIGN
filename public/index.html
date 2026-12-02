@@ -131,7 +131,15 @@
         <label>Message perso<input id="my-message" maxlength="140" placeholder="Une phrase qui te ressemble"></label>
         <div class="field-label">Statut</div>
         <div class="status-choice" id="status-choice-profile"></div>
-        <div class="field-label">Avatar</div>
+        <div class="field-label">Photo de profil</div>
+        <div class="photo-row">
+          <span id="photo-preview"></span>
+          <div class="photo-btns">
+            <button type="button" class="btn-primary slim" id="photo-pick">Choisir une photo</button>
+            <button type="button" class="btn-ghost slim" id="photo-remove">Retirer la photo</button>
+          </div>
+        </div>
+        <div class="field-label">Ou un emoji</div>
         <div class="emoji-grid" id="avatar-choice-profile"></div>
         <p class="account" id="my-email"></p>
         <button class="btn-ghost danger" id="logout">Se déconnecter</button>
@@ -175,6 +183,7 @@
     </form>
   </section>
 
+  <input type="file" id="photo-input" accept="image/*" hidden>
   <div id="toasts" class="toasts"></div>
 
   <script type="module" src="app.js"></script>

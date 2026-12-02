@@ -57,7 +57,8 @@ const sounds = {
 };
 
 /* ---------- avatars ---------- */
-const isImg = (a) => /[/.]/.test(a || '');
+const AVATAR_BASE = `${SUPABASE_URL}/storage/v1/object/public/wz-avatars/`;
+const isImg = (a) => typeof a === 'string' && (a.startsWith(AVATAR_BASE) || a.startsWith('demo/'));
 const hueOf = (id = '') => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 200);
 function avatar(p, size) {
   const st = liveStatus(p.id);
@@ -224,7 +225,7 @@ function statusButtons(box) {
 }
 function avatarButtons(box) {
   box.innerHTML = AVATARS.map((a) => `<button type="button" aria-pressed="${me.avatar === a}">${a}</button>`).join('');
-  box.onclick = (e) => { const b = e.target.closest('button'); if (b) updateMe({ avatar: b.textContent }); };
+  box.onclick = (e) => { const b = e.target.closest('button'); if (b) setAvatar(b.textContent); };
 }
 function renderMe() {
   if (!me) return;
@@ -240,6 +241,9 @@ function renderMe() {
   $('my-email').textContent = me.email ? `Connecté avec ${me.email}` : '';
   statusButtons($('status-choice-profile'));
   avatarButtons($('avatar-choice-profile'));
+  $('photo-preview').innerHTML = avatar(me, 76);
+  $('photo-pick').textContent = isImg(me.avatar) ? 'Changer de photo' : 'Choisir une photo';
+  $('photo-remove').classList.toggle('hidden', !isImg(me.avatar));
   if (sheetKind === 'mood') openSheet('mood');
 }
 async function updateMe(patch) {
@@ -253,6 +257,56 @@ $('my-pseudo').onchange = (e) => { const v = e.target.value.trim(); if (v) updat
 $('my-message').onchange = (e) => updateMe({ personal_message: e.target.value.trim() });
 for (const id of ['my-pseudo', 'my-message']) $(id).onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
 $('profile-card').onclick = () => switchTab('profile');
+
+/* ---------- photo de profil ---------- */
+$('photo-pick').onclick = () => $('photo-input').click();
+$('photo-remove').onclick = () => setAvatar(AVATARS[Math.floor(Math.random() * AVATARS.length)]);
+
+// Choisir un emoji ou retirer la photo : on supprime aussi l'ancienne photo du stockage.
+async function setAvatar(value) {
+  const old = me.avatar;
+  await updateMe({ avatar: value });
+  if (!DEMO && old !== value && old?.startsWith(AVATAR_BASE)) sb.storage.from('wz-avatars').remove([old.slice(AVATAR_BASE.length)]);
+}
+
+$('photo-input').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour mettre ta photo.');
+  if (!file.type.startsWith('image/')) return toast('MSG', 'Choisis une image (photo ou capture).');
+  document.body.classList.add('uploading');
+  try {
+    const blob = await squarePhoto(file, 384);
+    const path = `${me.id}/${Date.now()}.jpg`;
+    const { error } = await sb.storage.from('wz-avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw error;
+    await setAvatar(AVATAR_BASE + path);
+    toast('MSG', 'Ta photo de profil est en place !', null, me);
+  } catch {
+    toast('MSG', 'La photo n\'a pas pu être envoyée. Réessaie avec une autre image.');
+  } finally {
+    document.body.classList.remove('uploading');
+  }
+};
+
+// Recadre au centre en carré et réduit la photo (≈ 30 Ko) avant l'envoi.
+async function squarePhoto(file, size) {
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch {
+    img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
+  }
+  const w = img.width, h = img.height, s = Math.min(w, h);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+  if (!blob) throw new Error('conversion impossible');
+  return blob;
+}
 
 /* ---------- onglets ---------- */
 let currentTab = 'friends';
@@ -380,7 +434,8 @@ function openSheet(kind) {
     };
   } else if (kind === 'mood') {
     $('sheet-title').textContent = 'Mon statut';
-    body.innerHTML = '<div class="status-choice" id="sc"></div><div class="sheet-section">Mon avatar</div><div class="emoji-grid" id="ac"></div>';
+    body.innerHTML = '<div class="status-choice" id="sc"></div><div class="sheet-section">Mon avatar</div><button type="button" class="btn-primary slim sheet-photo" id="sheet-photo">📷 Choisir une photo</button><div style="height:10px"></div><div class="emoji-grid" id="ac"></div>';
+    $('sheet-photo').onclick = () => $('photo-input').click();
     statusButtons($('sc')); avatarButtons($('ac'));
     body.onclick = null;
   } else if (kind === 'settings') {
