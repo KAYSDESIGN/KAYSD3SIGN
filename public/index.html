@@ -26,10 +26,10 @@
       <p class="tagline">Tes potes. En direct. Comme avant.</p>
       <form id="login-form" autocomplete="on">
         <label>Adresse e-mail
-          <input type="email" name="email" required autocomplete="email" placeholder="toi@exemple.fr">
+          <input type="email" name="email" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="toi@exemple.fr">
         </label>
         <label>Mot de passe
-          <input type="password" name="password" required minlength="6" autocomplete="current-password">
+          <span class="pw"><input type="password" name="password" required minlength="6" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" aria-label="Afficher le mot de passe">👁</button></span>
         </label>
         <label id="pseudo-field" class="hidden">Pseudo
           <input type="text" name="pseudo" maxlength="60" placeholder="~*~ Ton pseudo ~*~">
@@ -59,7 +59,7 @@
       <p class="tagline">Choisis ton nouveau mot de passe.</p>
       <form id="reset-form">
         <label>Nouveau mot de passe
-          <input type="password" name="password" required minlength="6" autocomplete="new-password">
+          <span class="pw"><input type="password" name="password" required minlength="6" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" aria-label="Afficher le mot de passe">👁</button></span>
         </label>
         <p id="reset-error" class="error" role="alert"></p>
         <button type="submit" class="btn-primary">Enregistrer et me connecter</button>

@@ -114,6 +114,12 @@ $('login-form').onsubmit = async (e) => {
   }
 };
 
+for (const b of document.querySelectorAll('.eye')) b.onclick = () => {
+  const i = b.previousElementSibling, show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+};
+
 /* ---------- mot de passe oublié ---------- */
 $('forgot').onclick = async () => {
   const err = $('login-error'), email = $('login-form').email.value.trim().toLowerCase();
