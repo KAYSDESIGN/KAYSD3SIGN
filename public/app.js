@@ -84,12 +84,21 @@ $('login-form').onsubmit = async (e) => {
   err.textContent = ''; $('login-submit').disabled = true;
   try {
     if (signup) {
-      const { data, error } = await sb.auth.signUp({ email, password });
+      let { data, error } = await sb.auth.signUp({ email, password });
+      if (error && /already registered|already exists/i.test(error.message)) {
+        // L'e-mail a déjà un compte (par ex. créé par une autre app du même projet) : on s'y connecte.
+        const r = await sb.auth.signInWithPassword({ email, password });
+        if (r.error) throw new Error('Cet e-mail a déjà un compte (le même que ton autre app). Connecte-toi avec le mot de passe de ce compte.');
+        data = r.data; error = null;
+      }
       if (error) throw error;
       if (!data.session) throw new Error('Compte créé : vérifie tes e-mails pour le confirmer, puis connecte-toi.');
       const pseudo = f.pseudo.value.trim() || email.split('@')[0];
-      const { error: pe } = await sb.from('wz_profiles').insert({ id: data.user.id, email, pseudo, status, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] });
-      if (pe) throw pe;
+      const { data: existing } = await sb.from('wz_profiles').select('id').eq('id', data.user.id).maybeSingle();
+      if (!existing) {
+        const { error: pe } = await sb.from('wz_profiles').insert({ id: data.user.id, email, pseudo, status, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] });
+        if (pe) throw pe;
+      }
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
