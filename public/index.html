@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Wizz</title>
-  <meta name="description" content="Wizz : la messagerie instantanée rétro, version 2026.">
+  <title>MSG</title>
+  <meta name="description" content="MSG : la messagerie instantanée rétro, version 2026.">
   <meta name="theme-color" content="#1f7fd6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Wizz">
+  <meta name="apple-mobile-web-app-title" content="MSG">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -19,10 +19,10 @@
 
   <!-- Connexion -->
   <main id="login" class="window hidden">
-    <header class="titlebar"><span class="logo-dot"></span> Wizz</header>
+    <header class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""> MSG</header>
     <div class="login-body">
-      <div class="bubble-logo" aria-hidden="true"><img src="icon.svg" alt=""></div>
-      <h1>Wizz</h1>
+      <div class="bubble-logo" aria-hidden="true"><img src="icon-512.png" alt=""></div>
+      <h1>MSG</h1>
       <p class="tagline">Tes potes. En direct. Comme avant.</p>
       <form id="login-form" autocomplete="on">
         <label>Adresse e-mail
@@ -51,7 +51,7 @@
 
   <!-- Liste de contacts -->
   <main id="app" class="window hidden">
-    <header class="titlebar"><span class="logo-dot"></span> Wizz
+    <header class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""> MSG
       <button class="tb-btn" id="logout" title="Se déconnecter">Déconnexion</button>
     </header>
     <section class="me">

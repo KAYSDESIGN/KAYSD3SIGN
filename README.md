@@ -1,6 +1,6 @@
-# KAYSD3SIGN — Wizz
+# KAYSD3SIGN — MSG
 
-**Wizz**, la messagerie instantanée rétro (esprit années 2000, look « Frutiger Aero »), en version 2026.
+**MSG**, la messagerie instantanée rétro (esprit années 2000, look « Frutiger Aero »), en version 2026.
 Web app gratuite, installable sur iPhone/Android depuis le navigateur.
 
 ## Fonctionnalités

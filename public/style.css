@@ -70,7 +70,7 @@ body {
   text-shadow: 0 1px 1px rgba(0,0,0,.3);
 }
 .titlebar > span:not(.logo-dot) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.logo-dot { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c8ffb0, #2eb82e 70%); box-shadow: 0 0 6px #8f8; }
+.logo-dot { width: 18px; height: 18px; border-radius: 4px; flex: none; }
 .tb-btn {
   margin-left: auto; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.15);
   color: #fff; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer;
@@ -80,7 +80,7 @@ body {
 
 /* Connexion */
 .login-body { padding: 24px 24px 20px; text-align: center; }
-.bubble-logo img { width: 96px; height: 96px; filter: drop-shadow(0 6px 12px rgba(20,90,170,.35)); }
+.bubble-logo img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 16px rgba(20,90,170,.3); }
 .login-body h1 { margin: 6px 0 0; font-size: 30px; color: var(--accent); letter-spacing: -.5px; }
 .tagline { margin: 2px 0 18px; color: var(--muted); }
 form label { display: block; text-align: left; font-size: 13px; color: var(--muted); margin-bottom: 10px; }

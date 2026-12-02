@@ -55,7 +55,7 @@ const sounds = {
 function toast(title, html, onClick) {
   const el = document.createElement('div');
   el.className = 'toast';
-  el.innerHTML = `<div class="titlebar"><span>${esc(title)}</span></div><div class="body">${html}</div>`;
+  el.innerHTML = `<div class="titlebar"><img class="logo-dot" src="icon-32.png" alt=""><span>${esc(title)}</span></div><div class="body">${html}</div>`;
   el.onclick = () => { el.remove(); onClick?.(); };
   $('toasts').append(el);
   setTimeout(() => el.remove(), 6000);
@@ -230,21 +230,21 @@ function renderContacts() {
     }
   }
   const total = [...unread.values()].reduce((a, b) => a + b, 0);
-  document.title = total ? `(${total}) Wizz` : 'Wizz';
+  document.title = total ? `(${total}) MSG` : 'MSG';
 }
 
 $('add-form').onsubmit = async (e) => {
   e.preventDefault();
   const email = e.target.email.value.trim().toLowerCase();
-  if (email === me.email) return toast('Wizz', 'Tu ne peux pas t\'ajouter toi-même 😉');
+  if (email === me.email) return toast('MSG', 'Tu ne peux pas t\'ajouter toi-même 😉');
   const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
-  if (!p) return toast('Wizz', `Aucun compte Wizz pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
+  if (!p) return toast('MSG', `Aucun compte MSG pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
   const existing = contacts.find((c) => c.profile.id === p.id);
-  if (existing) return toast('Wizz', 'Ce contact est déjà dans ta liste.');
+  if (existing) return toast('MSG', 'Ce contact est déjà dans ta liste.');
   const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: p.id });
-  if (error) return toast('Wizz', esc(error.message));
+  if (error) return toast('MSG', esc(error.message));
   e.target.reset();
-  toast('Wizz', `Demande envoyée à <b>${esc(email)}</b> !`);
+  toast('MSG', `Demande envoyée à <b>${esc(email)}</b> !`);
   loadContacts();
 };
 
@@ -267,7 +267,7 @@ async function connectRealtime() {
         const p = profileOf(id);
         if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady) {
           sounds.login();
-          toast('Wizz', `<span class="avatar" data-status="${online.get(id)}">${esc(p.avatar)}</span><span><b>${render(p.pseudo)}</b> vient de se connecter.</span>`, () => openConversation(id));
+          toast('MSG', `<span class="avatar" data-status="${online.get(id)}">${esc(p.avatar)}</span><span><b>${render(p.pseudo)}</b> vient de se connecter.</span>`, () => openConversation(id));
         }
       }
       presenceReady = true;
@@ -291,7 +291,7 @@ async function connectRealtime() {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wz_messages', filter: `recipient=eq.${me.id}` }, ({ new: m }) => onIncoming(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wz_contacts' }, (ev) => {
       const r = ev.new?.requester ? ev.new : ev.old;
-      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('Wizz', 'Nouvelle demande d\'ajout !'); }
+      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('MSG', 'Nouvelle demande d\'ajout !'); }
       loadContacts();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wz_profiles' }, ({ new: p }) => {
@@ -313,7 +313,7 @@ function onIncoming(m) {
     unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
     renderContacts();
     const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz !' : `dit : ${render(m.body.slice(0, 80))}`;
-    toast(p?.pseudo ?? 'Wizz', `<span class="avatar" data-status="${liveStatus(m.sender)}">${esc(p?.avatar ?? '💬')}</span><span><b>${render(p?.pseudo ?? '')}</b> ${txt}</span>`, () => openConversation(m.sender));
+    toast(p?.pseudo ?? 'MSG', `<span class="avatar" data-status="${liveStatus(m.sender)}">${esc(p?.avatar ?? '💬')}</span><span><b>${render(p?.pseudo ?? '')}</b> ${txt}</span>`, () => openConversation(m.sender));
   }
 }
 
@@ -377,7 +377,7 @@ $('chat-back').onclick = closeChat;
 async function send(kind, body = '') {
   const to = openChat; if (!to) return;
   const { data, error } = await sb.from('wz_messages').insert({ sender: me.id, recipient: to, kind, body }).select().single();
-  if (error) return toast('Wizz', 'Message non envoyé : ce contact doit d\'abord t\'avoir accepté.');
+  if (error) return toast('MSG', 'Message non envoyé : ce contact doit d\'abord t\'avoir accepté.');
   if (openChat === to) appendMessage(data);
 }
 
@@ -397,7 +397,7 @@ $('send-input').oninput = () => {
   outChannels.get(openChat)?.send({ type: 'broadcast', event: 'typing', payload: { from: me.id } });
 };
 $('wizz-btn').onclick = () => {
-  if (Date.now() - lastWizz < 5000) return toast('Wizz', 'Doucement ! Un Wizz toutes les 5 secondes max. 😅');
+  if (Date.now() - lastWizz < 5000) return toast('MSG', 'Doucement ! Un Wizz toutes les 5 secondes max. 😅');
   lastWizz = Date.now();
   doShake(); sounds.wizz(); send('wizz');
 };
