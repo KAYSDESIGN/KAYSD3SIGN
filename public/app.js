@@ -583,6 +583,14 @@ $('emo-panel').onclick = (e) => {
 $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
 
 /* ---------- lancement ---------- */
+// Animation de démarrage : se retire seule à la fin, ou plus tôt d'un toucher.
+{
+  const sp = $('splash');
+  const done = () => sp.remove();
+  sp.addEventListener('animationend', (e) => { if (e.target === sp) done(); });
+  sp.addEventListener('click', () => sp.classList.add('skip'));
+  setTimeout(() => sp.isConnected && done(), 4000);
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const { data: { session } } = await sb.auth.getSession();
 if (DEMO) startDemo();
