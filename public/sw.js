@@ -1,6 +1,6 @@
 // Service worker minimal : rend l'app installable et garde l'interface en cache.
-const CACHE = 'msg-v10';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icon-32.png', 'icon-512.png', 'logo.png', 'splash/green.png', 'splash/blue.png', 'splash/marks.png', 'icons/tab-friends.png', 'icons/tab-chats.png', 'icons/tab-profile.png', 'manifest.webmanifest'];
+const CACHE = 'msg-v11';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icon-32.png', 'icon-512.png', 'logo.png', 'splash/green.png', 'splash/blue.png', 'splash/marks.png', 'splash/arm.png', 'splash/green-open.png', 'splash/blue-open.png', 'icons/tab-friends.png', 'icons/tab-chats.png', 'icons/tab-profile.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
