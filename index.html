@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wizz</title>
+  <meta name="description" content="Wizz : la messagerie instantanée rétro, version 2026.">
+  <meta name="theme-color" content="#1f7fd6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wizz">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="sky"></div>
+
+  <!-- Connexion -->
+  <main id="login" class="window hidden">
+    <header class="titlebar"><span class="logo-dot"></span> Wizz</header>
+    <div class="login-body">
+      <div class="bubble-logo" aria-hidden="true"><img src="icon.svg" alt=""></div>
+      <h1>Wizz</h1>
+      <p class="tagline">Tes potes. En direct. Comme avant.</p>
+      <form id="login-form" autocomplete="on">
+        <label>Adresse e-mail
+          <input type="email" name="email" required autocomplete="email" placeholder="toi@exemple.fr">
+        </label>
+        <label>Mot de passe
+          <input type="password" name="password" required minlength="6" autocomplete="current-password">
+        </label>
+        <label id="pseudo-field" class="hidden">Pseudo
+          <input type="text" name="pseudo" maxlength="60" placeholder="~*~ Ton pseudo ~*~">
+        </label>
+        <label>Se connecter en tant que
+          <select name="status">
+            <option value="online">En ligne</option>
+            <option value="busy">Occupé(e)</option>
+            <option value="away">Absent(e)</option>
+            <option value="offline">Apparaître hors ligne</option>
+          </select>
+        </label>
+        <p id="login-error" class="error" role="alert"></p>
+        <button type="submit" class="btn-primary" id="login-submit">Se connecter</button>
+      </form>
+      <button type="button" class="link" id="toggle-signup">Pas encore de compte ? Inscris-toi</button>
+    </div>
+  </main>
+
+  <!-- Liste de contacts -->
+  <main id="app" class="window hidden">
+    <header class="titlebar"><span class="logo-dot"></span> Wizz
+      <button class="tb-btn" id="logout" title="Se déconnecter">Déconnexion</button>
+    </header>
+    <section class="me">
+      <button class="avatar big" id="my-avatar" title="Changer d'avatar"></button>
+      <div class="me-info">
+        <div class="me-line">
+          <input id="my-pseudo" class="inline-edit pseudo" maxlength="60" aria-label="Ton pseudo">
+          <select id="my-status" aria-label="Ton statut">
+            <option value="online">(En ligne)</option>
+            <option value="busy">(Occupé)</option>
+            <option value="away">(Absent)</option>
+            <option value="offline">(Hors ligne)</option>
+          </select>
+        </div>
+        <input id="my-message" class="inline-edit psm" maxlength="140" placeholder="&lt;Tape ton message perso&gt;" aria-label="Message perso">
+      </div>
+    </section>
+    <form id="add-form" class="add">
+      <input type="email" name="email" required placeholder="Ajouter un contact (e-mail)">
+      <button class="btn-small" type="submit">+ Ajouter</button>
+    </form>
+    <section id="contacts" class="contacts"></section>
+  </main>
+
+  <!-- Conversation -->
+  <section id="chat" class="window chat hidden" aria-live="polite">
+    <header class="titlebar">
+      <button class="tb-btn back" id="chat-back" aria-label="Retour">‹</button>
+      <span id="chat-title">Conversation</span>
+      <button class="tb-btn" id="chat-close" aria-label="Fermer">✕</button>
+    </header>
+    <div class="chat-head">
+      <span class="avatar" id="chat-avatar"></span>
+      <div>
+        <div id="chat-pseudo" class="pseudo"></div>
+        <div id="chat-psm" class="psm"></div>
+      </div>
+    </div>
+    <div id="messages" class="messages"></div>
+    <div id="typing" class="typing"></div>
+    <div class="toolbar">
+      <button type="button" id="emo-btn" title="Émoticônes">😊</button>
+      <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz">⚡ Wizz!</button>
+    </div>
+    <div id="emo-panel" class="emo-panel hidden"></div>
+    <form id="send-form" class="send">
+      <textarea id="send-input" rows="2" maxlength="2000" placeholder="Écris ton message…"></textarea>
+      <button class="btn-primary" type="submit">Envoyer</button>
+    </form>
+  </section>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
