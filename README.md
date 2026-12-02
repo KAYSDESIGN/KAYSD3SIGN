@@ -15,15 +15,15 @@ Web app gratuite, installable sur iPhone/Android depuis le navigateur.
 ## Structure
 | Fichier | Rôle |
 |---|---|
-| `index.html`, `style.css`, `app.js` | L'application (aucune étape de compilation) |
-| `config.js` | Adresse et clé **publique** Supabase |
+| `public/` (index.html, style.css, app.js…) | L'application (aucune étape de compilation) |
+| `public/config.js` | Adresse et clé **publique** Supabase |
 | `supabase/schema.sql` | Tables `wz_*`, règles de sécurité (RLS) et temps réel |
-| `manifest.webmanifest`, `sw.js`, `icon*` | Installation sur l'écran d'accueil |
+| `wrangler.jsonc` | Déploiement gratuit sur Cloudflare |
 
 ## Tester en local
 ```bash
-python3 -m http.server 8000   # puis ouvrir http://localhost:8000
+cd public && python3 -m http.server 8000   # puis ouvrir http://localhost:8000
 ```
 
 ## Coût
-0 € : hébergement statique gratuit (GitHub Pages / Cloudflare Pages) + offre gratuite Supabase.
+0 € : hébergement gratuit sur Cloudflare + offre gratuite Supabase.
