@@ -1,5 +1,5 @@
 // Service worker minimal : rend l'app installable et garde l'interface en cache.
-const CACHE = 'msg-v3';
+const CACHE = 'msg-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icon-32.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
