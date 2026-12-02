@@ -98,3 +98,75 @@ alter table public.wz_profiles add constraint wz_profiles_avatar_check check (
   char_length(avatar) <= 16
   or avatar like 'https://lsaztmwydeuvavtehihi.supabase.co/storage/v1/object/public/wz-avatars/%'
 );
+
+-- ---------- Amie de test (bot) ----------
+-- Profil marqué is_bot, ajouté automatiquement en amie à chaque nouveau compte,
+-- et qui répond aux messages / Wizz via un trigger. Voir l'historique du dépôt pour le détail.
+alter table public.wz_profiles add column if not exists is_bot boolean not null default false;
+
+
+-- Un utilisateur ne peut pas se déclarer bot lui-même.
+create or replace function public.wz_protect_is_bot() returns trigger language plpgsql as $$
+begin
+  if coalesce(auth.role(), '') in ('authenticated', 'anon') then
+    if tg_op = 'INSERT' then new.is_bot := false; else new.is_bot := old.is_bot; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists wz_protect_is_bot on public.wz_profiles;
+create trigger wz_protect_is_bot before insert or update on public.wz_profiles
+  for each row execute function public.wz_protect_is_bot();
+
+-- Chaque nouveau compte MSG reçoit automatiquement Léa en amie.
+create or replace function public.wz_add_bot_friend() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not new.is_bot then
+    insert into wz_contacts (requester, addressee, status)
+    select b.id, new.id, 'accepted' from wz_profiles b where b.is_bot
+    on conflict do nothing;
+  end if;
+  return new;
+end $$;
+drop trigger if exists wz_add_bot_friend on public.wz_profiles;
+create trigger wz_add_bot_friend after insert on public.wz_profiles
+  for each row execute function public.wz_add_bot_friend();
+
+insert into public.wz_contacts (requester, addressee, status)
+select '7d2d26c0-22a1-49a1-8196-677cef649ee7', p.id, 'accepted' from public.wz_profiles p where not p.is_bot
+on conflict do nothing;
+
+-- Réponses automatiques du bot.
+create or replace function public.wz_bot_reply() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  t text := lower(coalesce(new.body, ''));
+  r text;
+  canned text[] := array[
+    'Haha trop bien :D', 'Ah ouais ? Raconte-moi tout !', 'Je suis d''accord avec toi ;)',
+    'Mdr (y)', 'Oh c''est cool ça <3', 'Hmm... je réfléchis :P', 'Grave ! B)', 'Tu m''étonnes :O'];
+begin
+  if not exists (select 1 from wz_profiles where id = new.recipient and is_bot) then return new; end if;
+  if exists (select 1 from wz_profiles where id = new.sender and is_bot) then return new; end if;
+  if new.kind = 'wizz' then
+    insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wizz', '');
+    r := 'Hé ! Pas besoin de me secouer comme ça :D';
+  elsif t ~ '(salut|bonjour|coucou|hello|slt|yo\M|hey|bonsoir)' then
+    r := 'Coucou ! :) Contente de te voir sur MSG !';
+  elsif t ~ '(ça va|ca va|cv|comment tu vas)' then
+    r := 'Ça va super et toi ? :D';
+  elsif t ~ '(qui es|t''es qui|tu es qui|bot|robot)' then
+    r := 'Je suis Léa, une amie de test 🤖 Tu peux m''écrire ou m''envoyer un Wizz pour tester l''app !';
+  elsif t ~ '(merci|thx)' then
+    r := 'De rien ! <3';
+  elsif t ~ '(bye|ciao|bonne nuit|à plus|a plus|\+\+)' then
+    r := 'À plus ! (y)';
+  elsif t ~ '\?\s*$' then
+    r := (array['Bonne question :P', 'Euh... oui ? :D', 'Je dirais non ;)', 'Peut-être bien ! B)'])[1 + floor(random() * 4)::int];
+  else
+    r := canned[1 + floor(random() * array_length(canned, 1))::int];
+  end if;
+  insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'text', r);
+  return new;
+end $$;
+drop trigger if exists wz_bot_reply on public.wz_messages;
+create trigger wz_bot_reply after insert on public.wz_messages
+  for each row execute function public.wz_bot_reply();

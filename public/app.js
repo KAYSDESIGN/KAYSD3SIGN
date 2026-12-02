@@ -32,6 +32,8 @@ const isMobile = () => matchMedia('(pointer: coarse)').matches;
 
 function liveStatus(id) {
   if (id === me?.id) return me.status;
+  const p = profileOf(id);
+  if (p?.is_bot) return p.status; // l'amie de test n'a pas de présence temps réel
   return online.get(id) ?? 'offline';
 }
 function profileOf(id) { return contacts.find((c) => c.profile.id === id)?.profile; }
