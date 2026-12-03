@@ -668,7 +668,7 @@ html, body { overscroll-behavior: none; }
 .messages { overflow-x: hidden; overscroll-behavior-y: contain; touch-action: pan-y; }
 
 /* Clavier ouvert : la conversation suit la zone visible (voir fitChat) */
-.chat { bottom: auto; height: 100dvh; }
+.chat { top: 0; bottom: 0; height: auto; }
 .chat.kb-open .chat-head { margin-top: 8px; }
 .chat.kb-open .composer { margin-bottom: 8px; }
 
