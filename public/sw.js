@@ -1,5 +1,5 @@
 // Service worker minimal : rend l'app installable et garde l'interface en cache.
-const CACHE = 'wizbo-v1';
+const CACHE = 'wizbo-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icon-32.png', 'icon-512.png', 'logo.png', 'splash/green.png', 'splash/blue.png', 'splash/marks.png', 'splash/arm.png', 'splash/green-open.png', 'splash/blue-open.png', 'icons/tab-friends.png', 'icons/tab-chats.png', 'icons/tab-profile.png', 'icons/wizz.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
@@ -19,7 +19,8 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { body: e.data?.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Wizbo', {
-    body: d.body || '', icon: d.icon || 'icon-192.png', badge: 'icon-192.png', tag: d.tag, renotify: !!d.tag, data: { url: d.url || './' },
+    body: d.body || '', icon: d.icon || 'icon-192.png', badge: 'icon-192.png', tag: d.tag, renotify: !!d.tag,
+    vibrate: d.kind === 'wizz' ? [150, 60, 150, 60, 150, 60, 400] : [120, 60, 120], data: { url: d.url || './' },
   }));
 });
 self.addEventListener('notificationclick', (e) => {

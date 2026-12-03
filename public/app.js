@@ -40,6 +40,29 @@ function profileOf(id) { return contacts.find((c) => c.profile.id === id)?.profi
 
 /* ---------- sons (générés, aucun fichier) ---------- */
 let audio = null;
+// iPhone : le son suit le bouton silencieux (coupé en mode silence) ; le vibreur, lui, reste.
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* non géré */ }
+
+/* ---------- vibreur ---------- */
+// Android : API Vibration. iPhone (iOS 18+) : pas d'API, mais basculer un interrupteur natif
+// (<input type=checkbox switch>) produit un retour haptique, qu'on répète pour faire « bzzz ».
+let hapticEl = null;
+function hapticTap() {
+  if (!hapticEl) {
+    hapticEl = document.createElement('label');
+    hapticEl.setAttribute('aria-hidden', 'true');
+    hapticEl.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+    hapticEl.append(i); document.body.append(hapticEl);
+  }
+  const prev = document.activeElement;
+  hapticEl.click();
+  if (prev && prev !== document.activeElement) prev.focus({ preventScroll: true }); // garde le clavier ouvert
+}
+function buzz(ms = 900) {
+  if (typeof navigator.vibrate === 'function') { navigator.vibrate([120, 50, 120, 50, 120, 50, 120, 50, 300]); return; }
+  for (let t = 0; t < ms; t += 55) setTimeout(hapticTap, t);
+}
 function tone(notes) {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -645,7 +668,7 @@ function onIncoming(m) {
 function doShake() {
   const el = openChat ? $('chat') : document.body;
   el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-  navigator.vibrate?.([80, 40, 80, 40, 120]);
+  buzz();
   const pop = document.createElement('img');
   pop.className = 'wizz-pop'; pop.src = 'icons/wizz.png'; pop.alt = '';
   pop.addEventListener('animationend', () => pop.remove());
