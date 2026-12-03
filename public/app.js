@@ -811,7 +811,7 @@ function appendMessage(m) {
     photoUrl(m.body).then((u) => { if (u) img.src = u; else el.classList.add('broken'); });
     img.onclick = () => img.src && openViewer(img.src);
   } else {
-    el.className = 'msg' + (mine ? ' me' : '') + (onlyEmojis(m.body) ? ' jumbo' : '');
+    el.className = 'msg' + (mine ? ' me' : '') + (onlyEmojis(m.body) ? ' jumbo' : ' bub');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`;
   }
   if (mine && m.kind !== 'wizz') {
