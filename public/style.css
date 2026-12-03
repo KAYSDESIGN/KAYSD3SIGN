@@ -718,3 +718,6 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 .gif-msg { grid-column: 1 / -1; margin: 18px 6px; text-align: center; color: var(--muted); font-weight: 700; font-size: 13px; }
 .gif-credit { font-size: 10px; font-weight: 800; color: var(--muted); text-align: right; letter-spacing: .3px; }
 .msg.gif > img { min-height: 0; cursor: default; }
+
+.admin-box label { margin-bottom: 0; }
+.admin-box .row-form { margin-top: 6px; }

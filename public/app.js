@@ -368,6 +368,7 @@ async function start(statusAtLogin) {
   await loadContacts();
   await connectRealtime();
   sb.rpc('wz_mark_delivered').then(() => {});
+  sb.rpc('wz_is_admin').then(({ data }) => { if (me) me.isAdmin = !!data; });
   await initPush();
   handleLink(location.href);
 }
@@ -613,6 +614,11 @@ function openSheet(kind) {
         <span><b>Accusés de lecture</b><small>Tes amis voient quand tu as lu leurs messages (✓✓ bleu). Si tu désactives, tu ne verras pas non plus les leurs.</small></span>
         <i class="switch"></i>
       </button>
+      ${me.isAdmin ? `<div class="sheet-section">Administration</div>
+      <form class="admin-box" id="s-giphy" autocomplete="off">
+        <label>Clé GIPHY (pour les GIF)<span class="row-form"><input type="password" name="k" placeholder="Colle la clé ici" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="chip ok" type="submit">Enregistrer</button></span></label>
+        <p class="seg-hint" id="s-giphy-state">Vérification…</p>
+      </form>` : ''}
       <div class="sheet-section">Compte</div>
       <p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
@@ -625,6 +631,21 @@ function openSheet(kind) {
     };
     $('push-btn').onclick = togglePush;
     refreshPushUI();
+    if (me.isAdmin) {
+      const state = (t) => { const el = $('s-giphy-state'); if (el) el.textContent = t; };
+      sb.rpc('wz_has_giphy_key').then(({ data }) => state(data ? '✅ Clé enregistrée : les GIF sont actifs.' : 'Aucune clé pour l\'instant.'));
+      $('s-giphy').onsubmit = async (e) => {
+        e.preventDefault();
+        const k = e.target.k.value.trim(); if (!k) return;
+        state('Enregistrement…');
+        const { error } = await sb.rpc('wz_set_giphy_key', { k });
+        e.target.k.value = '';
+        if (error) return state(error.message.includes('invalid') ? 'Cette clé ne semble pas valide (lettres et chiffres uniquement).' : 'Impossible d\'enregistrer la clé.');
+        gifQuery = null;
+        state('✅ Clé enregistrée : les GIF sont actifs.');
+        toast('Wizbo', 'Clé GIPHY enregistrée. Essaie l\'onglet GIF !');
+      };
+    }
     body.onclick = null;
   }
 }

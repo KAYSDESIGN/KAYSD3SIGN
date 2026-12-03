@@ -295,3 +295,29 @@ alter table public.wz_messages drop constraint if exists wz_messages_kind_check;
 alter table public.wz_messages add constraint wz_messages_kind_check check (kind in ('text','wizz','sticker','photo','gif'));
 alter table public.wz_messages drop constraint if exists wz_messages_gif_check;
 alter table public.wz_messages add constraint wz_messages_gif_check check (kind <> 'gif' or body ~ '^[A-Za-z0-9]{5,40}$');
+-- ---------- Réglages privés (ex. clé GIPHY) : lisibles seulement côté serveur ----------
+create table if not exists public.wz_secrets (name text primary key, value text not null, updated_at timestamptz not null default now());
+alter table public.wz_secrets enable row level security; -- aucune règle : invisible pour l'app
+create table if not exists public.wz_admins (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.wz_admins enable row level security;
+insert into public.wz_admins values ('581fe6f1-a1b0-4490-b370-d08445597a47') on conflict do nothing;
+
+create or replace function public.wz_is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from wz_admins where user_id = auth.uid());
+$$;
+-- Enregistre la clé GIPHY (administrateur uniquement). Elle n'est jamais renvoyée à l'app.
+create or replace function public.wz_set_giphy_key(k text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not wz_is_admin() then raise exception 'not allowed'; end if;
+  if k !~ '^[A-Za-z0-9]{20,64}$' then raise exception 'invalid key'; end if;
+  insert into wz_secrets (name, value) values ('giphy', k)
+  on conflict (name) do update set value = excluded.value, updated_at = now();
+end $$;
+create or replace function public.wz_has_giphy_key() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from wz_secrets where name = 'giphy');
+$$;
+revoke all on function public.wz_is_admin(), public.wz_set_giphy_key(text), public.wz_has_giphy_key() from public, anon;
+grant execute on function public.wz_is_admin(), public.wz_set_giphy_key(text), public.wz_has_giphy_key() to authenticated;
