@@ -751,7 +751,7 @@ async function openConversation(id) {
   fitChat();
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
   renderChatHead();
-  if (!isMobile()) $('send-input').focus();
+  if (!isMobile()) inputEl.focus();
   if (!outChannels.has(id)) { const ch = sb.channel(`wz-user-${id}`); ch.subscribe(); outChannels.set(id, ch); }
   const { data } = await sb.from('wz_messages').select('*')
     .or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`)
@@ -893,16 +893,75 @@ async function send(kind, body = '') {
   if (openChat === to) appendMessage(data);
 }
 
+/* ---------- champ de saisie (émojis affichés en image pendant l'écriture) ---------- */
+const inputEl = $('send-input');
+// Texte du champ : les émojis redeviennent leur code :nom:, les retours à la ligne sont gardés.
+function inputText(node = inputEl) {
+  let out = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) out += n.textContent;
+    else if (n.nodeName === 'IMG' && n.dataset.code) out += `:${n.dataset.code}:`;
+    else if (n.nodeName === 'BR') out += '\n';
+    else if (n.nodeType === 1) out += (out && !out.endsWith('\n') ? '\n' : '') + inputText(n);
+  }
+  return out.replace(/\u00a0/g, ' ');
+}
+function clearInput() { inputEl.innerHTML = ''; inputEl.classList.add('empty'); }
+const emoNode = (code) => {
+  const i = document.createElement('img');
+  i.className = 'wemo'; i.src = `emojis/${EMO_FILE.get(code)}.webp`; i.alt = `:${code}:`; i.dataset.code = code; i.draggable = false;
+  return i;
+};
+// Position du curseur dans le champ, gardée pour insérer un émoji même si le clavier est fermé.
+let savedRange = null;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (sel.rangeCount && inputEl.contains(sel.getRangeAt(0).startContainer)) savedRange = sel.getRangeAt(0).cloneRange();
+});
+function insertNodes(nodes) {
+  let range = savedRange && inputEl.contains(savedRange.startContainer) ? savedRange : null;
+  if (!range) { range = document.createRange(); range.selectNodeContents(inputEl); range.collapse(false); }
+  range.deleteContents();
+  for (const n of nodes) { range.insertNode(n); range.setStartAfter(n); range.collapse(true); }
+  savedRange = range.cloneRange();
+  if (document.activeElement === inputEl) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); }
+  inputEl.classList.remove('empty');
+  inputEl.scrollTop = inputEl.scrollHeight;
+}
+// Raccourci tapé (:P, <3, :feu:…) suivi d'un espace : remplacé par l'émoji.
+function convertTyped() {
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const r = sel.getRangeAt(0), node = r.startContainer;
+  if (node.nodeType !== 3 || !inputEl.contains(node)) return;
+  const before = node.textContent.slice(0, r.startOffset);
+  const m = before.match(/(\S+)[\s\u00a0]$/); if (!m) return;
+  const code = emoCode(m[1]); if (!EMO_FILE.has(code)) return;
+  const start = r.startOffset - m[0].length;
+  const tail = node.splitText(start); tail.textContent = tail.textContent.slice(m[1].length);
+  const img = emoNode(code); node.parentNode.insertBefore(img, tail);
+  const nr = document.createRange(); nr.setStart(tail, Math.min(1, tail.length)); nr.collapse(true);
+  sel.removeAllRanges(); sel.addRange(nr);
+}
+inputEl.addEventListener('paste', (e) => { // on ne colle que du texte
+  e.preventDefault();
+  const t = (e.clipboardData?.getData('text/plain') ?? '').slice(0, 2000);
+  document.execCommand('insertText', false, t);
+});
+clearInput();
+
 $('send-form').onsubmit = (e) => {
   e.preventDefault();
-  const t = $('send-input'), body = t.value.trim();
+  const body = inputText().trim().slice(0, 2000);
   if (!body) return;
-  t.value = ''; send('text', body);
+  clearInput(); savedRange = null; send('text', body);
 };
-$('send-input').onkeydown = (e) => {
+inputEl.onkeydown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !isMobile()) { e.preventDefault(); $('send-form').requestSubmit(); }
 };
-$('send-input').oninput = () => {
+inputEl.oninput = (e) => {
+  if (e.data === ' ' || e.inputType === 'insertParagraph') convertTyped();
+  inputEl.classList.toggle('empty', !inputText().trim() && !inputEl.querySelector('img'));
+  if (inputEl.classList.contains('empty') && inputEl.innerHTML.replace(/<br>/g, '') === '') inputEl.innerHTML = '';
   const now = Date.now();
   if (now - lastTypingSent < 2000 || !openChat) return;
   lastTypingSent = now;
@@ -916,14 +975,9 @@ $('wizz-btn').onclick = () => {
 $('emo-grid').innerHTML = EMOJIS.map((f) => `<button type="button" data-c="${f.slice(3)}"><img src="emojis/${f}.webp" alt="" loading="lazy"></button>`).join('');
 $('emo-grid').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  // Insère le code à l'endroit du curseur, sans ouvrir le clavier sur téléphone.
-  const t = $('send-input'), code = `:${b.dataset.c}:`;
-  const at = t.selectionStart ?? t.value.length;
-  const before = t.value.slice(0, at), after = t.value.slice(t.selectionEnd ?? at);
-  const pad = before && !/\s$/.test(before) ? ' ' : '';
-  t.value = before + pad + code + ' ' + after;
-  t.selectionStart = t.selectionEnd = (before + pad + code + ' ').length;
-  if (!isMobile()) t.focus();
+  // Insère l'émoji (en image) à l'endroit du curseur, sans ouvrir le clavier sur téléphone.
+  insertNodes([emoNode(b.dataset.c)]);
+  if (!isMobile()) inputEl.focus();
 };
 $('stk-grid').innerHTML = STICKERS.map((s) => `<button type="button" data-s="${s}"><img src="stickers/${s}.webp" alt="" loading="lazy"></button>`).join('');
 $('stk-grid').onclick = (e) => {
@@ -945,7 +999,7 @@ for (const id of ['messages', 'chat-head-zone']) {
     $('emo-panel').classList.add('hidden');
   });
 }
-$('send-input').addEventListener('focus', () => $('emo-panel').classList.add('hidden'));
+inputEl.addEventListener('focus', () => $('emo-panel').classList.add('hidden'));
 
 /* ---------- lancement ---------- */
 // Animation de démarrage : se retire seule à la fin, ou plus tôt d'un toucher.

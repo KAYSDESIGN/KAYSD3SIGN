@@ -199,7 +199,7 @@
       <button type="button" id="emo-btn" class="orb small" aria-label="Émoticônes"><svg><use href="#i-smile"/></svg></button>
       <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz"><img class="wz-ico" src="icons/wizz.png" alt=""><span class="wz-txt">Wizz</span></button>
       <button type="button" id="photo-btn" class="orb small" aria-label="Envoyer une photo"><svg><use href="#i-photo"/></svg></button>
-      <textarea id="send-input" rows="1" maxlength="2000" placeholder="Message…"></textarea>
+      <div id="send-input" class="msg-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="Message…" enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></div>
       <button class="send-btn" type="submit" aria-label="Envoyer"><img src="icons/send.png" alt=""></button>
     </form>
   </section>

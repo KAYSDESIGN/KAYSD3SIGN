@@ -1,5 +1,5 @@
 // Service worker minimal : rend l'app installable et garde l'interface en cache.
-const CACHE = 'wizbo-v21';
+const CACHE = 'wizbo-v22';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icon-32.png', 'icon-512.png', 'logo.png', 'splash/green.png', 'splash/blue.png', 'splash/marks.png', 'splash/arm.png', 'splash/green-open.png', 'splash/blue-open.png', 'icons/tab-friends.png', 'icons/tab-chats.png', 'icons/tab-profile.png', 'icons/wizz.png', 'icons/send.png', 'icons/tick-sent.png', 'icons/tick-delivered.png', 'icons/tick-read.png', 'icons/theme-sun.png', 'icons/theme-moon.png', 'icons/theme-auto.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

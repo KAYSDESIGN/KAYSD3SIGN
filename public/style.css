@@ -340,10 +340,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 .day { align-self: center; font-size: 12px; font-weight: 800; color: var(--muted); padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,0.45); }
 .typing { min-height: 20px; padding: 0 20px; font-size: 12px; color: var(--muted); font-weight: 700; font-style: italic; }
 .composer {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: flex-end; gap: 8px;
   margin: 0 12px calc(env(safe-area-inset-bottom) + 10px); padding: 8px; border-radius: 30px;
 }
-.composer textarea { margin: 0; resize: none; border-radius: 19px; padding: 7px 14px; height: 38px; min-height: 38px; line-height: 21px; overflow-y: auto; }
+.msg-input {
+  flex: 1; min-width: 0; min-height: 38px; max-height: 118px; overflow-y: auto; overflow-x: hidden;
+  padding: 7.5px 14px; border-radius: 19px; line-height: 21px; font-size: 16px; font-weight: 700; color: var(--navy);
+  background: rgba(255,255,255,0.75); border: 1.5px solid rgba(255,255,255,0.95); box-shadow: inset 0 1px 3px rgba(80, 96, 190, 0.12);
+  white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text; -webkit-user-select: text; user-select: text;
+}
+.msg-input:focus { outline: 2px solid rgba(80, 200, 230, 0.6); outline-offset: 1px; }
+.msg-input.empty::before { content: attr(data-placeholder); color: #98a3cc; font-weight: 600; pointer-events: none; }
+.msg-input .wemo { width: 22px; height: 22px; vertical-align: -5px; }
+[data-theme="dark"] .msg-input { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); box-shadow: inset 0 1px 3px rgba(0,0,0,0.3); }
+[data-theme="dark"] .msg-input.empty::before { color: #7480b4; }
 .wizz {
   flex: none; height: 38px; border: 0; border-radius: 19px; padding: 0 12px 0 8px; cursor: pointer; font-weight: 900; color: #0b4fd6;
   display: inline-flex; align-items: center; gap: 3px;
