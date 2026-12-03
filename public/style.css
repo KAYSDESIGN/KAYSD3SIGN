@@ -364,7 +364,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 .emo-tabs button { border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: 13px; cursor: pointer; background: none; color: var(--muted); }
 .emo-tabs button[aria-pressed="true"] { color: #124a6e; background: linear-gradient(100deg, #a9f7b4, #6ee4fb); }
 .emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; max-height: 200px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.emo-grid button { border: 0; background: none; font-size: 34px; line-height: 1; cursor: pointer; border-radius: 14px; padding: 8px 0; }
+.emo-grid button { border: 0; background: none; cursor: pointer; border-radius: 14px; padding: 8px; aspect-ratio: 1; min-width: 0; }
+.emo-grid button img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.emo-grid button:active { transform: scale(.9); }
 .stk-grid { display: grid; grid-template-columns: repeat(3, 80px); justify-content: center; gap: 0 2px; max-height: 200px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .stk-grid button { border: 0; background: none; cursor: pointer; border-radius: 16px; padding: 2px; aspect-ratio: 1; min-width: 0; width: 100%; touch-action: pan-y; }
 .stk-grid button:active { background: rgba(255,255,255,0.4); transform: scale(.92); }
@@ -659,3 +661,10 @@ html, body { overscroll-behavior: none; }
 .chat { bottom: auto; height: 100dvh; }
 .chat.kb-open .chat-head { margin-top: 8px; }
 .chat.kb-open .composer { margin-bottom: 8px; }
+
+/* Émojis Wizbo dans le texte */
+.wemo { display: inline-block; width: 1.45em; height: 1.45em; vertical-align: -0.38em; margin: 0 1px; object-fit: contain; }
+.msg.jumbo { background: none; border: 0; box-shadow: none; padding: 2px 4px; }
+.msg.jumbo .wemo { width: 46px; height: 46px; vertical-align: middle; margin: 0 2px; }
+.msg.jumbo.me { align-items: flex-end; }
+.msg.jumbo .who { margin: 0 4px 2px; }

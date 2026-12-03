@@ -9,10 +9,21 @@ const $ = (id) => document.getElementById(id);
 
 const STATUS_LABEL = { online: 'En ligne', busy: 'Occupé', away: 'Absent', offline: 'Hors ligne' };
 const AVATARS = ['🦋', '🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🦄', '🐙', '🌸', '⚽', '🎸', '🎮', '🌈', '😎', '👽'];
-const EMOTICONS = { ':)': '😊', ':-)': '😊', ':D': '😃', ':-D': '😃', ';)': '😉', ';-)': '😉', ':(': '😞', ':-(': '😞', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', '(L)': '❤️', '(l)': '❤️', '(U)': '💔', '(K)': '💋', '(Y)': '👍', '(N)': '👎', ':@': '😠', "8)": '😎', ':$': '😳', ":'(": '😢', '(H)': '😎', '(F)': '🌹', '(*)': '⭐', '(8)': '🎵', '(^)': '🎂', '(G)': '🎁' };
+// Émojis Wizbo : insérés dans le texte sous forme de code :nom: et affichés en image.
+const EMOJIS = ['01_joyeux', '02_rire', '03_rire_larmes', '04_clin_oeil', '05_amour', '06_bisou', '07_rougit', '08_tendre', '09_surpris', '10_triste',
+  '11_pleure', '12_colere', '13_pensif', '14_dort', '15_langue', '16_cool', '18_fou_rire', '19_emerveille', '20_fete', '21_timide', '22_sceptique',
+  '23_confus', '24_epuise', '26_malade', '27_nausee', '29_peur', '31_malicieux', '32_yeux_au_ciel', '33_coeur_rouge', '34_coeur_rose',
+  '35_coeur_brise', '36_pouce_haut', '37_pouce_bas', '38_bravo', '39_merci', '40_salut', '41_ok', '42_feu', '43_etoile', '44_eclair', '45_cadeau',
+  '46_confettis', '47_conversation', '48_musique', '49_soleil', '50_lune', '51_nuage', '52_arc_en_ciel', '53_cafe', '54_gateau', '55_pizza',
+  '56_fleur', '57_chat', '58_chien', '59_telephone', '60_photo', '61_jeu', '62_horloge', '63_cadenas', '64_enveloppe'];
+const EMO_FILE = new Map(EMOJIS.map((f) => [f.slice(3), f]));
+// Raccourcis façon MSN : tapés au clavier, ils deviennent des émojis Wizbo.
+const EMOTICONS = { ':)': 'joyeux', ':-)': 'joyeux', ':D': 'rire', ':-D': 'rire', ';)': 'clin_oeil', ';-)': 'clin_oeil', ':(': 'triste', ':-(': 'triste',
+  ':P': 'langue', ':p': 'langue', ':O': 'surpris', ':o': 'surpris', '(L)': 'coeur_rouge', '(l)': 'coeur_rouge', '<3': 'coeur_rouge', '(U)': 'coeur_brise',
+  '(K)': 'bisou', '(Y)': 'pouce_haut', '(y)': 'pouce_haut', '(N)': 'pouce_bas', '(n)': 'pouce_bas', ':@': 'colere', '8)': 'cool', 'B)': 'cool', '(H)': 'cool',
+  ':$': 'rougit', ":'(": 'pleure', '(F)': 'fleur', '(*)': 'etoile', '(8)': 'musique', '(^)': 'gateau', '(G)': 'cadeau' };
 const STICKERS = ['01_joyeux', '02_rire', '03_amoureux', '04_clin_oeil', '05_surpris', '06_triste', '07_colere', '08_fatigue', '09_ravi_vert',
   '10_bisou', '11_pensif', '12_gene', '13_malade', '14_emerveille', '15_taquin', '16_embarrasse', '17_endormi', '18_emu'];
-const EMO_PANEL = ['😊', '😃', '😉', '😛', '😮', '😞', '😢', '😠', '😳', '😎', '🥰', '😂', '🤔', '😴', '🙄', '😇', '❤️', '💔', '💋', '👍', '👎', '🌹', '⭐', '🎵', '🎂', '🎁', '☕', '🍕', '🎉', '🔥', '💤', '👋'];
 
 // Mode démo (?demo) : l'écran d'accueil rempli avec des contacts d'exemple, sans connexion.
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -27,8 +38,27 @@ let typingTimer = null, lastTypingSent = 0, lastWizz = 0;
 
 /* ---------- utilitaires ---------- */
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const emoRe = new RegExp(Object.keys(EMOTICONS).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-const render = (s) => esc(s).replace(emoRe, (m) => EMOTICONS[m] ?? m);
+const emoRe = new RegExp([':[a-z_]{2,20}:', ...Object.keys(EMOTICONS).sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))].join('|'), 'g');
+const emoCode = (tok) => (/^:[a-z_]{2,20}:$/.test(tok) ? tok.slice(1, -1) : EMOTICONS[tok]);
+const emoImg = (code) => `<img class="wemo" src="emojis/${EMO_FILE.get(code)}.webp" alt=":${code}:" draggable="false">`;
+// Texte sûr (échappé) avec les émojis Wizbo en images.
+function render(s) {
+  let out = '', last = 0;
+  for (const m of s.matchAll(emoRe)) {
+    const code = emoCode(m[0]);
+    if (!EMO_FILE.has(code)) continue;
+    out += esc(s.slice(last, m.index)) + emoImg(code);
+    last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
+// Message composé uniquement de 1 à 3 émojis : affiché en grand.
+function onlyEmojis(s) {
+  let n = 0;
+  const rest = s.replace(emoRe, (t) => (EMO_FILE.has(emoCode(t)) ? (n++, '') : t)).trim();
+  return !rest && n > 0 && n <= 3;
+}
 const fmtTime = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const isMobile = () => matchMedia('(pointer: coarse)').matches;
 
@@ -742,8 +772,8 @@ function appendMessage(m) {
     photoUrl(m.body).then((u) => { if (u) img.src = u; else el.classList.add('broken'); });
     img.onclick = () => img.src && openViewer(img.src);
   } else {
-    el.className = 'msg' + (mine ? ' me' : '');
-    el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span>${render(m.body)}`;
+    el.className = 'msg' + (mine ? ' me' : '') + (onlyEmojis(m.body) ? ' jumbo' : '');
+    el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`;
   }
   // Les images changent la hauteur en chargeant : on reste en bas si on y était.
   el.querySelector('img:not(.wz-ico)')?.addEventListener('load', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight; });
@@ -840,10 +870,17 @@ $('wizz-btn').onclick = () => {
   lastWizz = Date.now();
   doShake(); sounds.wizz(); send('wizz');
 };
-$('emo-grid').innerHTML = EMO_PANEL.map((e) => `<button type="button">${e}</button>`).join('');
+$('emo-grid').innerHTML = EMOJIS.map((f) => `<button type="button" data-c="${f.slice(3)}"><img src="emojis/${f}.webp" alt="" loading="lazy"></button>`).join('');
 $('emo-grid').onclick = (e) => {
-  if (e.target.tagName !== 'BUTTON') return;
-  const t = $('send-input'); t.value += e.target.textContent; t.focus();
+  const b = e.target.closest('button'); if (!b) return;
+  // Insère le code à l'endroit du curseur, sans ouvrir le clavier sur téléphone.
+  const t = $('send-input'), code = `:${b.dataset.c}:`;
+  const at = t.selectionStart ?? t.value.length;
+  const before = t.value.slice(0, at), after = t.value.slice(t.selectionEnd ?? at);
+  const pad = before && !/\s$/.test(before) ? ' ' : '';
+  t.value = before + pad + code + ' ' + after;
+  t.selectionStart = t.selectionEnd = (before + pad + code + ' ').length;
+  if (!isMobile()) t.focus();
 };
 $('stk-grid').innerHTML = STICKERS.map((s) => `<button type="button" data-s="${s}"><img src="stickers/${s}.webp" alt="" loading="lazy"></button>`).join('');
 $('stk-grid').onclick = (e) => {
