@@ -564,7 +564,7 @@ async function loadConversations() {
   for (const [id, m] of last) {
     const p = profileOf(id); if (!p) continue;
     const prefix = m.sender === me.id ? 'Toi : ' : '';
-    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : render(m.body.slice(0, 80));
+    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : m.kind === 'gif' ? '🎞️ GIF' : render(m.body.slice(0, 80));
     const row = contactRow(p, prefix + txt);
     row.querySelector('.row-main').insertAdjacentHTML('afterend', `<span class="row-time">${fmtTime(m.created_at)}</span>`);
     box.append(row);
@@ -720,7 +720,7 @@ function onIncoming(m) {
     renderContacts();
     if (currentTab === 'convs') loadConversations();
     const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">'
-      : m.kind === 'sticker' ? 'a envoyé un sticker' : m.kind === 'photo' ? 'a envoyé une photo 📷' : `dit : ${render(m.body.slice(0, 80))}`;
+      : m.kind === 'sticker' ? 'a envoyé un sticker' : m.kind === 'photo' ? 'a envoyé une photo 📷' : m.kind === 'gif' ? 'a envoyé un GIF' : `dit : ${render(m.body.slice(0, 80))}`;
     toast(p?.pseudo ?? 'Wizbo', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
@@ -748,6 +748,7 @@ async function openConversation(id) {
   if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour discuter avec tes amis.');
   openChat = id; unread.delete(id); renderContacts();
   $('chat').classList.remove('hidden');
+  document.documentElement.classList.add('chat-open');
   fitChat();
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
   renderChatHead();
@@ -779,6 +780,9 @@ function appendMessage(m) {
   } else if (m.kind === 'sticker') {
     el.className = 'msg sticker' + (mine ? ' me' : '');
     el.innerHTML = `<img src="stickers/${esc(m.body)}.webp" alt="Sticker"><span class="who">${fmtTime(m.created_at)}</span>`;
+  } else if (m.kind === 'gif') {
+    el.className = 'msg photo gif' + (mine ? ' me' : '');
+    el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><img alt="GIF" src="${gifUrl(m.body)}">`;
   } else if (m.kind === 'photo') {
     el.className = 'msg photo' + (mine ? ' me' : '');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><img alt="Photo">`;
@@ -824,6 +828,41 @@ function markSeen(from) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && openChat) markSeen(openChat); });
 
+/* ---------- GIF (GIPHY, via la fonction serveur wz-gif) ---------- */
+const gifUrl = (id) => `https://media.giphy.com/media/${encodeURIComponent(id)}/200w.webp`;
+let gifQuery = null, gifOffset = 0, gifLoading = false, gifTimer = null;
+async function loadGifs(q = $('gif-q').value.trim(), more = false) {
+  if (!more && q === gifQuery) return;
+  if (gifLoading) return;
+  gifLoading = true;
+  if (!more) { gifQuery = q; gifOffset = 0; $('gif-grid').innerHTML = '<p class="gif-msg">Chargement…</p>'; }
+  const { data, error } = await sb.functions.invoke('wz-gif', { body: { q, offset: gifOffset } });
+  gifLoading = false;
+  if (q !== gifQuery) return;
+  if (!more) $('gif-grid').innerHTML = '';
+  if (error || !data?.gifs) {
+    gifQuery = null;
+    $('gif-grid').innerHTML = '<p class="gif-msg">Les GIF ne sont pas encore disponibles. Réessaie plus tard.</p>';
+    return;
+  }
+  if (!data.gifs.length && !more) $('gif-grid').innerHTML = '<p class="gif-msg">Aucun GIF trouvé.</p>';
+  gifOffset += data.gifs.length;
+  $('gif-grid').insertAdjacentHTML('beforeend', data.gifs.map((g) =>
+    `<button type="button" data-id="${esc(g.id)}"><img src="${gifUrl(g.id)}" alt="" loading="lazy"></button>`).join(''));
+}
+$('gif-q').oninput = () => { clearTimeout(gifTimer); gifTimer = setTimeout(() => loadGifs(), 400); };
+$('gif-q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifTimer); loadGifs(); $('gif-q').blur(); } };
+$('gif-q').addEventListener('focus', followKeyboard);
+$('gif-grid').onscroll = () => {
+  const g = $('gif-grid');
+  if (g.scrollTop + g.clientHeight > g.scrollHeight - 120 && gifOffset && gifOffset < 200) loadGifs(gifQuery, true);
+};
+$('gif-grid').onclick = (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  closePanel();
+  send('gif', b.dataset.id);
+};
+
 /* ---------- photos dans les conversations (privées, liens temporaires) ---------- */
 const photoUrls = new Map();
 async function photoUrl(path) {
@@ -846,13 +885,12 @@ async function chatPhoto(file, max = 1600) {
   if (!blob) throw new Error('conversion impossible');
   return blob;
 }
-$('photo-btn').onclick = () => $('chat-photo-input').click();
 $('chat-photo-input').onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = '';
   const to = openChat;
   if (!file || !to) return;
   if (!file.type.startsWith('image/')) return toast('Wizbo', 'Choisis une image (photo ou capture).');
-  $('photo-btn').classList.add('busy');
+  $('photo-btn').classList.add('busy'); closePanel();
   try {
     const path = `${me.id}/${to}/${Date.now()}.jpg`;
     const { error } = await sb.storage.from('wz-photos').upload(path, await chatPhoto(file), { contentType: 'image/jpeg' });
@@ -867,7 +905,8 @@ function openViewer(src) { const v = $('viewer'); v.querySelector('img').src = s
 $('viewer').onclick = () => $('viewer').classList.add('hidden');
 
 function closeChat() {
-  openChat = null; $('chat').classList.add('hidden'); $('emo-panel').classList.add('hidden');
+  openChat = null; $('chat').classList.add('hidden'); closePanel();
+  document.documentElement.classList.remove('chat-open');
   if (currentTab === 'convs') loadConversations();
 }
 $('chat-back').onclick = closeChat;
@@ -876,15 +915,21 @@ $('chat-back').onclick = closeChat;
 // pour que l'en-tête (nom de l'ami) reste affiché au-dessus.
 function fitChat() {
   const vv = window.visualViewport, c = $('chat');
-  if (!vv) return;
-  const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  if (!vv || c.classList.contains('hidden')) return;
+  const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  c.style.top = `${Math.max(0, vv.offsetTop)}px`;
   c.style.height = `${vv.height}px`;
-  c.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
   c.classList.toggle('kb-open', vv.height < window.innerHeight - 120);
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 window.visualViewport?.addEventListener('resize', fitChat);
 window.visualViewport?.addEventListener('scroll', fitChat);
+// iPhone : le clavier s'ouvre en animation ; on recale pendant ~1 s pour suivre la position finale.
+function followKeyboard() {
+  const end = Date.now() + 1000;
+  const step = () => { fitChat(); if (Date.now() < end) requestAnimationFrame(step); };
+  step();
+}
 
 async function send(kind, body = '') {
   const to = openChat; if (!to) return;
@@ -982,24 +1027,33 @@ $('emo-grid').onclick = (e) => {
 $('stk-grid').innerHTML = STICKERS.map((s) => `<button type="button" data-s="${s}"><img src="stickers/${s}.webp" alt="" loading="lazy"></button>`).join('');
 $('stk-grid').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  $('emo-panel').classList.add('hidden');
+  closePanel();
   send('sticker', b.dataset.s);
 };
 document.querySelector('.emo-tabs').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  for (const x of document.querySelectorAll('.emo-tabs button')) x.setAttribute('aria-pressed', x === b);
+  if (b.id === 'photo-btn') { $('chat-photo-input').click(); return; }
+  for (const x of document.querySelectorAll('.emo-tabs button[data-t]')) x.setAttribute('aria-pressed', x === b);
   $('stk-grid').classList.toggle('hidden', b.dataset.t !== 'stk');
   $('emo-grid').classList.toggle('hidden', b.dataset.t !== 'emo');
+  $('gif-box').classList.toggle('hidden', b.dataset.t !== 'gif');
+  if (b.dataset.t === 'gif') loadGifs();
 };
-$('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
+function closePanel() { $('emo-panel').classList.add('hidden'); $('plus-btn').classList.remove('open'); }
+$('plus-btn').onclick = () => {
+  const open = $('emo-panel').classList.toggle('hidden') === false;
+  $('plus-btn').classList.toggle('open', open);
+  if (open) inputEl.blur();
+};
 // Un toucher sur la conversation (ou l'en-tête) ferme le panneau stickers / émojis.
 for (const id of ['messages', 'chat-head-zone']) {
   $(id)?.addEventListener('click', (e) => {
     if (e.target.closest('.msg.photo > img')) return; // ouvrir une photo reste possible
-    $('emo-panel').classList.add('hidden');
+    closePanel();
   });
 }
-inputEl.addEventListener('focus', () => $('emo-panel').classList.add('hidden'));
+inputEl.addEventListener('focus', () => { closePanel(); followKeyboard(); });
+inputEl.addEventListener('blur', () => setTimeout(followKeyboard, 50));
 
 /* ---------- lancement ---------- */
 // Animation de démarrage : se retire seule à la fin, ou plus tôt d'un toucher.

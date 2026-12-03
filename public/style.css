@@ -693,3 +693,28 @@ html, body { overscroll-behavior: none; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.25); transition: transform .2s; }
 .toggle-row[aria-checked="true"] .switch { background: linear-gradient(100deg, #6fe08a, #3fc6f0); }
 .toggle-row[aria-checked="true"] .switch::after { transform: translateX(20px); }
+
+/* Barre « + » : stickers, émojis, GIF, photo */
+#plus-btn svg { transition: transform .2s; }
+#plus-btn.open svg { transform: rotate(45deg); }
+.emo-tabs { align-items: center; }
+.emo-tabs button { padding: 5px 10px; }
+.tab-photo { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--navy) !important; }
+.tab-photo svg { width: 17px; height: 17px; }
+#photo-btn.busy svg { animation: spin .8s linear infinite; }
+.emo-panel { width: min(300px, calc(100% - 24px)); }
+
+/* Conversation ouverte : la page derrière ne défile plus (iPhone + clavier) */
+html.chat-open, html.chat-open body { overflow: hidden; height: 100%; }
+html.chat-open body { position: fixed; inset: 0; width: 100%; }
+.chat { top: 0; }
+
+/* GIF */
+.gif-box { display: flex; flex-direction: column; gap: 6px; }
+.gif-box input { margin: 0; padding: 7px 12px; font-size: 15px; border-radius: 14px; }
+.gif-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 190px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; }
+.gif-grid button { border: 0; padding: 0; background: rgba(120, 140, 220, 0.15); border-radius: 10px; overflow: hidden; height: 92px; cursor: pointer; }
+.gif-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gif-msg { grid-column: 1 / -1; margin: 18px 6px; text-align: center; color: var(--muted); font-weight: 700; font-size: 13px; }
+.gif-credit { font-size: 10px; font-weight: 800; color: var(--muted); text-align: right; letter-spacing: .3px; }
+.msg.gif > img { min-height: 0; cursor: default; }

@@ -155,6 +155,8 @@ begin
     insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'sticker',
       (array['01_joyeux','02_rire','03_amoureux','04_clin_oeil','09_ravi_vert','10_bisou','14_emerveille','15_taquin'])[1 + floor(random() * 8)::int]);
     return new;
+  elsif new.kind = 'gif' then
+    r := (array['Hahaha ce GIF :D', 'Mdr trop bien (y)', 'Exactement ça ;)'])[1 + floor(random() * 3)::int];
   elsif new.kind = 'photo' then
     r := (array['Trop belle ta photo ! <3', 'Waouh :O', 'Haha j''adore :D', 'Super photo (y)'])[1 + floor(random() * 4)::int];
   elsif t ~ '(salut|bonjour|coucou|hello|slt|yo\M|hey|bonsoir)' then
@@ -217,7 +219,7 @@ begin
   select pseudo into who from wz_profiles where id = new.sender;
   perform wz_push(new.recipient, who,
     case new.kind when 'wizz' then 'vient de t''envoyer un Wizz !' when 'sticker' then 'a envoyé un sticker'
-      when 'photo' then '📷 a envoyé une photo' else left(new.body, 140) end,
+      when 'photo' then '📷 a envoyé une photo' when 'gif' then 'a envoyé un GIF' else left(new.body, 140) end,
     'chat-' || new.sender, '?chat=' || new.sender,
     case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind, new.id);
   return new;
@@ -288,3 +290,8 @@ language sql security definer set search_path = public as $$
     read_at = case when (select read_receipts from wz_profiles where id = auth.uid()) then now() else read_at end
   where recipient = auth.uid() and sender = other and (read_at is null or delivered_at is null);
 $$;
+-- ---------- GIF (GIPHY) : le message garde l'identifiant du GIF ----------
+alter table public.wz_messages drop constraint if exists wz_messages_kind_check;
+alter table public.wz_messages add constraint wz_messages_kind_check check (kind in ('text','wizz','sticker','photo','gif'));
+alter table public.wz_messages drop constraint if exists wz_messages_gif_check;
+alter table public.wz_messages add constraint wz_messages_gif_check check (kind <> 'gif' or body ~ '^[A-Za-z0-9]{5,40}$');
