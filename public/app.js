@@ -816,7 +816,9 @@ function appendMessage(m) {
   }
   if (mine && m.kind !== 'wizz') {
     el.dataset.id = m.id; el._m = m;
-    el.querySelector('.who')?.insertAdjacentHTML('beforeend', `<img class="tick" alt="">`);
+    // Bulle de texte : coches en bas à droite dans la bulle (comme WhatsApp) ; sinon à côté de l'heure.
+    (el.querySelector('.bub > .txt') ? el.querySelector('.txt') : el.querySelector('.who'))
+      ?.insertAdjacentHTML('beforeend', el.classList.contains('bub') ? `<span class="meta"><img class="tick" alt=""></span>` : `<img class="tick" alt="">`);
     setTick(el, { ...m, ...tickState.get(m.id) });
   }
   // Les images changent la hauteur en chargeant : on reste en bas si on y était.

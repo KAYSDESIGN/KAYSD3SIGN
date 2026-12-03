@@ -755,4 +755,5 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
   border-color: rgba(200, 215, 255, 0.28); box-shadow: inset 0 1px 1px rgba(255,255,255,0.18), 0 3px 8px rgba(0,0,0,0.3);
 }
 [data-theme="dark"] .msg.bub .who { color: rgba(220, 228, 255, 0.6); }
-
+.msg.bub .meta { float: right; display: inline-flex; align-items: flex-end; height: 1.35em; margin: 0 -6px 0 10px; position: relative; top: 4px; }
+.msg.bub .meta .tick { height: 11px; margin: 0; }
