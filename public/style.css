@@ -391,7 +391,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 .msg.photo .who { margin: 0 6px 6px; }
 .msg.photo > img { display: block; width: 220px; max-width: 100%; min-height: 120px; max-height: 320px; object-fit: cover; border-radius: 16px; cursor: zoom-in; background: rgba(120, 140, 220, 0.15); }
 .msg.photo.broken > img { min-height: 60px; }
-#photo-btn.busy { pointer-events: none; }
+#photo-btn.busy { pointer-events: none; animation: wz-pulse 1s ease-in-out infinite; }
+@keyframes wz-pulse { 50% { opacity: .35; } }
 #photo-btn.busy svg { animation: spin .8s linear infinite; }
 .viewer { position: fixed; inset: 0; z-index: 80; background: rgba(8, 10, 30, 0.92); display: grid; place-items: center; padding: 20px; }
 .viewer img { max-width: 100%; max-height: 100%; border-radius: 12px; }
