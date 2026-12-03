@@ -74,7 +74,7 @@ do $$ begin
 end $$;
 alter table public.wz_contacts replica identity full;
 
--- Photos de profil MSG : un dossier par utilisateur, lecture publique, écriture par le propriétaire seulement.
+-- Photos de profil Wizbo : un dossier par utilisateur, lecture publique, écriture par le propriétaire seulement.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('wz-avatars', 'wz-avatars', true, 2097152, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
@@ -117,7 +117,7 @@ drop trigger if exists wz_protect_is_bot on public.wz_profiles;
 create trigger wz_protect_is_bot before insert or update on public.wz_profiles
   for each row execute function public.wz_protect_is_bot();
 
--- Chaque nouveau compte MSG reçoit automatiquement Léa en amie.
+-- Chaque nouveau compte Wizbo reçoit automatiquement Léa en amie.
 create or replace function public.wz_add_bot_friend() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if not new.is_bot then
@@ -150,7 +150,7 @@ begin
     insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wizz', '');
     r := 'Hé ! Pas besoin de me secouer comme ça :D';
   elsif t ~ '(salut|bonjour|coucou|hello|slt|yo\M|hey|bonsoir)' then
-    r := 'Coucou ! :) Contente de te voir sur MSG !';
+    r := 'Coucou ! :) Contente de te voir sur Wizbo !';
   elsif t ~ '(ça va|ca va|cv|comment tu vas)' then
     r := 'Ça va super et toi ? :D';
   elsif t ~ '(qui es|t''es qui|tu es qui|bot|robot)' then
@@ -222,7 +222,7 @@ declare who text;
 begin
   if new.status <> 'pending' then return new; end if;
   select pseudo into who from wz_profiles where id = new.requester;
-  perform wz_push(new.addressee, 'MSG', who || ' veut t''ajouter en ami', 'request', '?notif');
+  perform wz_push(new.addressee, 'Wizbo', who || ' veut t''ajouter en ami', 'request', '?notif');
   return new;
 end $$;
 drop trigger if exists wz_push_on_request on public.wz_contacts;

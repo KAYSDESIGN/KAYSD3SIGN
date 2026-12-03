@@ -1,6 +1,6 @@
 {
-  "name": "MSG",
-  "short_name": "MSG",
+  "name": "Wizbo",
+  "short_name": "Wizbo",
   "description": "La messagerie instantanée conviviale, version 2026.",
   "start_url": "./",
   "scope": "./",

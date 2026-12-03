@@ -1,6 +1,6 @@
-# KAYSD3SIGN — MSG
+# KAYSD3SIGN — Wizbo
 
-**MSG**, la messagerie instantanée rétro (esprit années 2000, look « Frutiger Aero »), en version 2026.
+**Wizbo**, la messagerie instantanée rétro (esprit années 2000, look « Frutiger Aero »), en version 2026.
 Web app gratuite, installable sur iPhone/Android depuis le navigateur.
 
 Aperçu de l'écran d'accueil avec des contacts d'exemple : ajouter `?demo` à l'adresse.

@@ -1,4 +1,4 @@
-// Envoie les notifications push MSG (Web Push, RFC 8291 + VAPID), sans dépendance.
+// Envoie les notifications push Wizbo (Web Push, RFC 8291 + VAPID), sans dépendance.
 // Appelée par un trigger Postgres (pg_net) avec le secret partagé WZ_PUSH_SECRET.
 // Corps : { user_id, title, body, tag, url }
 const SB_URL = Deno.env.get('SUPABASE_URL')!;

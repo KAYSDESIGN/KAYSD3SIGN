@@ -118,7 +118,7 @@ async function initPush() {
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
       if (me) await saveSub(sub);
     } else if (Notification.permission === 'default') {
-      setTimeout(() => me && toast('MSG', '🔔 Active les notifications pour recevoir les messages même app fermée', () => switchTab('profile')), 2500);
+      setTimeout(() => me && toast('Wizbo', '🔔 Active les notifications pour recevoir les messages même app fermée', () => switchTab('profile')), 2500);
     }
   } catch (e) { console.warn('push', e); }
   clearInterval(heartbeat);
@@ -133,9 +133,9 @@ async function enablePush() {
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
       await saveSub(sub);
-      toast('MSG', '🔔 Notifications activées sur cet appareil !');
+      toast('Wizbo', '🔔 Notifications activées sur cet appareil !');
     }
-  } catch (e) { toast('MSG', 'Impossible d\'activer les notifications : ' + render(e.message || String(e))); }
+  } catch (e) { toast('Wizbo', 'Impossible d\'activer les notifications : ' + render(e.message || String(e))); }
   btn.disabled = false;
   refreshPushUI();
 }
@@ -153,16 +153,16 @@ async function refreshPushUI() {
   if (DEMO) { info.textContent = 'Indisponible en mode démo.'; return; }
   if (!pushSupported()) {
     info.textContent = isIOS && !isStandalone
-      ? 'Sur iPhone : touche Partager ⬆️ puis « Sur l’écran d’accueil », ouvre MSG depuis la nouvelle icône, puis reviens ici.'
+      ? 'Sur iPhone : touche Partager ⬆️ puis « Sur l’écran d’accueil », ouvre Wizbo depuis la nouvelle icône, puis reviens ici.'
       : 'Ce navigateur ne gère pas les notifications.';
     return;
   }
   if (Notification.permission === 'denied') {
-    info.textContent = 'Notifications bloquées. Réautorise-les dans les réglages (Réglages › Notifications › MSG sur iPhone).';
+    info.textContent = 'Notifications bloquées. Réautorise-les dans les réglages (Réglages › Notifications › Wizbo sur iPhone).';
     return;
   }
   const on = Notification.permission === 'granted' && !!(await currentSub());
-  info.textContent = on ? '✅ Activées sur cet appareil, même quand MSG est fermé.' : 'Reçois les messages même quand MSG est fermé.';
+  info.textContent = on ? '✅ Activées sur cet appareil, même quand Wizbo est fermé.' : 'Reçois les messages même quand Wizbo est fermé.';
   btn.textContent = on ? 'Désactiver sur cet appareil' : 'Activer les notifications';
   btn.className = on ? 'btn-ghost slim' : 'btn-primary slim';
 }
@@ -371,8 +371,8 @@ $('photo-input').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour mettre ta photo.');
-  if (!file.type.startsWith('image/')) return toast('MSG', 'Choisis une image (photo ou capture).');
+  if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour mettre ta photo.');
+  if (!file.type.startsWith('image/')) return toast('Wizbo', 'Choisis une image (photo ou capture).');
   document.body.classList.add('uploading');
   try {
     const blob = await squarePhoto(file, 384);
@@ -380,9 +380,9 @@ $('photo-input').onchange = async (e) => {
     const { error } = await sb.storage.from('wz-avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
     if (error) throw error;
     await setAvatar(AVATAR_BASE + path);
-    toast('MSG', 'Ta photo de profil est en place !', null, me);
+    toast('Wizbo', 'Ta photo de profil est en place !', null, me);
   } catch {
-    toast('MSG', 'La photo n\'a pas pu être envoyée. Réessaie avec une autre image.');
+    toast('Wizbo', 'La photo n\'a pas pu être envoyée. Réessaie avec une autre image.');
   } finally {
     document.body.classList.remove('uploading');
   }
@@ -480,7 +480,7 @@ function updateBadges() {
   $('notif-badge').textContent = requests;
   $('notif-badge').classList.toggle('hidden', !requests);
   $('conv-badge').classList.toggle('hidden', !totalUnread);
-  document.title = totalUnread ? `(${totalUnread}) MSG` : 'MSG';
+  document.title = totalUnread ? `(${totalUnread}) Wizbo` : 'Wizbo';
   if (sheetKind === 'notif') openSheet('notif');
 }
 
@@ -556,16 +556,16 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
 async function addFriend(e) {
   e.preventDefault();
-  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour ajouter des amis.');
+  if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour ajouter des amis.');
   const email = e.target.email.value.trim().toLowerCase();
-  if (email === me.email) return toast('MSG', 'Tu ne peux pas t\'ajouter toi-même 😉');
+  if (email === me.email) return toast('Wizbo', 'Tu ne peux pas t\'ajouter toi-même 😉');
   const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
-  if (!p) return toast('MSG', `Aucun compte MSG pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
-  if (contacts.find((c) => c.profile.id === p.id)) return toast('MSG', 'Ce contact est déjà dans ta liste.');
+  if (!p) return toast('Wizbo', `Aucun compte Wizbo pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
+  if (contacts.find((c) => c.profile.id === p.id)) return toast('Wizbo', 'Ce contact est déjà dans ta liste.');
   const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: p.id });
-  if (error) return toast('MSG', esc(error.message));
+  if (error) return toast('Wizbo', esc(error.message));
   closeSheet();
-  toast('MSG', `Demande envoyée à <b>${esc(email)}</b> !`);
+  toast('Wizbo', `Demande envoyée à <b>${esc(email)}</b> !`);
   loadContacts();
 }
 
@@ -589,7 +589,7 @@ async function connectRealtime() {
         const p = profileOf(id);
         if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady) {
           sounds.login();
-          toast('MSG', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
+          toast('Wizbo', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
         }
       }
       presenceReady = true;
@@ -614,7 +614,7 @@ async function connectRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wz_contacts' }, (ev) => {
       if (!me) return;
       const r = ev.new?.requester ? ev.new : ev.old;
-      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('MSG', 'Nouvelle demande d\'ajout !', () => openSheet('notif')); }
+      if (ev.eventType === 'INSERT' && r.addressee === me.id) { sounds.message(); toast('Wizbo', 'Nouvelle demande d\'ajout !', () => openSheet('notif')); }
       loadContacts();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wz_profiles' }, ({ new: p }) => {
@@ -638,7 +638,7 @@ function onIncoming(m) {
     renderContacts();
     if (currentTab === 'convs') loadConversations();
     const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">' : `dit : ${render(m.body.slice(0, 80))}`;
-    toast(p?.pseudo ?? 'MSG', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
+    toast(p?.pseudo ?? 'Wizbo', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
 
@@ -662,7 +662,7 @@ function renderChatHead() {
 }
 
 async function openConversation(id) {
-  if (DEMO) return toast('MSG', 'Mode démo : connecte-toi pour discuter avec tes amis.');
+  if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour discuter avec tes amis.');
   openChat = id; unread.delete(id); renderContacts();
   $('chat').classList.remove('hidden');
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
@@ -708,7 +708,7 @@ $('chat-back').onclick = closeChat;
 async function send(kind, body = '') {
   const to = openChat; if (!to) return;
   const { data, error } = await sb.from('wz_messages').insert({ sender: me.id, recipient: to, kind, body }).select().single();
-  if (error) return toast('MSG', 'Message non envoyé : ce contact doit d\'abord t\'avoir accepté.');
+  if (error) return toast('Wizbo', 'Message non envoyé : ce contact doit d\'abord t\'avoir accepté.');
   if (openChat === to) appendMessage(data);
 }
 
@@ -728,7 +728,7 @@ $('send-input').oninput = () => {
   outChannels.get(openChat)?.send({ type: 'broadcast', event: 'typing', payload: { from: me.id } });
 };
 $('wizz-btn').onclick = () => {
-  if (Date.now() - lastWizz < 5000) return toast('MSG', 'Doucement ! Un Wizz toutes les 5 secondes max. 😅');
+  if (Date.now() - lastWizz < 5000) return toast('Wizbo', 'Doucement ! Un Wizz toutes les 5 secondes max. 😅');
   lastWizz = Date.now();
   doShake(); sounds.wizz(); send('wizz');
 };
