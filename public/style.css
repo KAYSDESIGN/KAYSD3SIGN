@@ -984,3 +984,17 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 .blocked-box > b { display: block; font-size: 15px; font-weight: 800; margin-bottom: 2px; }
 .blocked-box small { color: var(--muted); font-weight: 600; font-size: 13px; }
 
+/* Photo de profil en grand */
+.contact-card .ava { cursor: zoom-in; }
+#chat-avatar { cursor: zoom-in; }
+.viewer.ava-view { grid-template-rows: auto auto; align-content: center; gap: 16px; }
+.viewer.ava-view img { width: min(82vw, 380px); height: min(82vw, 380px); object-fit: cover; border-radius: 50%;
+  border: 3px solid rgba(255,255,255,0.85); box-shadow: 0 20px 60px rgba(0,0,0,0.45); background: rgba(255,255,255,0.1); }
+.viewer-ava { display: flex; flex-direction: column; align-items: center; gap: 16px; color: #fff; }
+.viewer-ava b { font-size: 22px; font-weight: 900; text-align: center; overflow-wrap: anywhere; }
+.va-bubble { width: min(70vw, 300px); height: min(70vw, 300px); border-radius: 50%; display: grid; place-items: center;
+  font-size: min(36vw, 150px); font-weight: 900; line-height: 1; color: #fff;
+  background: linear-gradient(140deg, hsl(var(--h, 220) 90% 78%), hsl(calc(var(--h, 220) + 40) 85% 62%));
+  border: 3px solid rgba(255,255,255,0.85); box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+.viewer img[hidden] { display: none; }
+

@@ -651,6 +651,7 @@ function openSheet(kind) {
         <button type="button" class="btn-ghost danger" data-act="remove">Supprimer ce contact</button>
         <button type="button" class="btn-ghost danger" data-act="block">Bloquer ${render(p.pseudo)}</button>
       </div>`;
+    body.querySelector('.contact-card .ava').onclick = () => openAvatar(p);
     $('c-fav').onclick = async () => {
       if (favorites.has(p.id)) { favorites.delete(p.id); await sb.from('wz_favorites').delete().match({ owner: me.id, friend: p.id }); }
       else { favorites.add(p.id); const { error } = await sb.from('wz_favorites').insert({ owner: me.id, friend: p.id }); if (error) favorites.delete(p.id); }
@@ -1066,8 +1067,26 @@ $('chat-photo-input').onchange = async (e) => {
   }
   $('photo-btn').classList.remove('busy');
 };
-function openViewer(src) { const v = $('viewer'); v.querySelector('img').src = src; v.classList.remove('hidden'); }
+function openViewer(src) {
+  const v = $('viewer'); v.querySelector('.viewer-ava')?.remove(); v.classList.remove('ava-view');
+  const img = v.querySelector('img'); img.hidden = false; img.src = src; v.classList.remove('hidden');
+}
+// Photo de profil d'un contact en grand (même visionneuse que les photos). Sans photo : son avatar (émoji ou initiale) en grand.
+function openAvatar(p) {
+  if (!p) return;
+  const v = $('viewer'); v.querySelector('.viewer-ava')?.remove();
+  const img = v.querySelector('img');
+  const box = document.createElement('div'); box.className = 'viewer-ava';
+  if (isImg(p.avatar)) { img.hidden = false; img.src = p.avatar; img.alt = `Photo de ${p.pseudo}`; }
+  else {
+    img.hidden = true; img.removeAttribute('src');
+    box.innerHTML = `<span class="va-bubble" style="--h:${hueOf(p.id)}">${esc(p.avatar || (p.pseudo || '?')[0].toUpperCase())}</span>`;
+  }
+  box.insertAdjacentHTML('beforeend', `<b>${render(p.pseudo)}</b>`);
+  v.append(box); v.classList.add('ava-view'); v.classList.remove('hidden');
+}
 $('viewer').onclick = () => $('viewer').classList.add('hidden');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('viewer').classList.add('hidden'); });
 
 function closeChat() {
   openChat = null; $('chat').classList.add('hidden'); closePanel();
@@ -1226,7 +1245,9 @@ $('plus-btn').onclick = () => {
   if (open) inputEl.blur();
 };
 // Toucher l'avatar ou le nom dans l'en-tête ouvre la fiche du contact.
-for (const id of ['chat-avatar', 'chat-pseudo', 'chat-psm']) $(id)?.addEventListener('click', () => openChat && openContact(openChat));
+// Toucher la photo ouvre la photo en grand ; toucher le nom ouvre la fiche.
+$('chat-avatar')?.addEventListener('click', () => openChat && openAvatar(profileOf(openChat)));
+for (const id of ['chat-pseudo', 'chat-psm']) $(id)?.addEventListener('click', () => openChat && openContact(openChat));
 // Un toucher sur la conversation (ou l'en-tête) ferme le panneau stickers / émojis.
 for (const id of ['messages', 'chat-head-zone']) {
   $(id)?.addEventListener('click', (e) => {
