@@ -946,9 +946,10 @@ function fitChat() {
   c.classList.toggle('kb-open', fullH && h < fullH - 120);
   // La conversation est simplement collée aux bords de la fenêtre (top 0 / bottom 0) :
   // sur iPhone, c'est la fenêtre elle-même qui s'arrête au-dessus du clavier.
-  c.style.top = ''; c.style.height = '';
+  // Seule la hauteur de la zone visible est fiable ; on ne déplace jamais le haut (sinon iOS décale tout).
+  c.style.top = '0px'; c.style.height = vv && vv.height < window.innerHeight - 1 ? `${vv.height}px` : '';
   if (scrollY || document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
-  const H = h, T = top;
+  const H = vv?.height, T = 0;
   if (atBottom) box.scrollTop = box.scrollHeight;
   if (me?.isAdmin) showKbDebug(H, T);
 }
