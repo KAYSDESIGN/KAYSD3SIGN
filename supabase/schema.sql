@@ -170,3 +170,60 @@ end $$;
 drop trigger if exists wz_bot_reply on public.wz_messages;
 create trigger wz_bot_reply after insert on public.wz_messages
   for each row execute function public.wz_bot_reply();
+
+-- ---------- Notifications push ----------
+-- Nécessite : fonction Edge supabase/functions/wz-push (secrets VAPID_PUBLIC, VAPID_PRIVATE_JWK, VAPID_SUBJECT, WZ_PUSH_SECRET)
+-- et le même secret dans Vault : select vault.create_secret('<secret>', 'wz_push_secret');
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.wz_push_subs (
+  endpoint text primary key,
+  user_id uuid not null references public.wz_profiles(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  active_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.wz_push_subs enable row level security;
+drop policy if exists wz_push_own on public.wz_push_subs;
+create policy wz_push_own on public.wz_push_subs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Envoie une notif push à un utilisateur via la fonction Edge wz-push.
+create or replace function public.wz_push(target uuid, title text, body text, tag text, url text)
+returns void language plpgsql security definer set search_path = public as $$
+declare s text;
+begin
+  if not exists (select 1 from wz_push_subs where user_id = target) then return; end if;
+  select decrypted_secret into s from vault.decrypted_secrets where name = 'wz_push_secret';
+  perform net.http_post(
+    url := 'https://lsaztmwydeuvavtehihi.supabase.co/functions/v1/wz-push',
+    body := jsonb_build_object('user_id', target, 'title', title, 'body', body, 'tag', tag, 'url', url),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-wz-secret', s));
+end $$;
+revoke all on function public.wz_push(uuid, text, text, text, text) from public, anon, authenticated;
+
+create or replace function public.wz_push_on_message() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  select pseudo into who from wz_profiles where id = new.sender;
+  perform wz_push(new.recipient, who,
+    case when new.kind = 'wizz' then '⚡ vient de t''envoyer un Wizz !' else left(new.body, 140) end,
+    'chat-' || new.sender, '?chat=' || new.sender);
+  return new;
+end $$;
+drop trigger if exists wz_push_on_message on public.wz_messages;
+create trigger wz_push_on_message after insert on public.wz_messages
+  for each row execute function public.wz_push_on_message();
+
+create or replace function public.wz_push_on_request() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  if new.status <> 'pending' then return new; end if;
+  select pseudo into who from wz_profiles where id = new.requester;
+  perform wz_push(new.addressee, 'MSG', who || ' veut t''ajouter en ami', 'request', '?notif');
+  return new;
+end $$;
+drop trigger if exists wz_push_on_request on public.wz_contacts;
+create trigger wz_push_on_request after insert on public.wz_contacts
+  for each row execute function public.wz_push_on_request();

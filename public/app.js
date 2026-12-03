@@ -76,10 +76,106 @@ function toast(title, html, onClick, who) {
   el.onclick = () => { el.remove(); onClick?.(); };
   $('toasts').append(el);
   setTimeout(() => el.remove(), 6000);
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+  if (document.hidden && !pushEndpoint && 'Notification' in window && Notification.permission === 'granted') {
     const n = new Notification(title, { body: el.textContent, icon: 'icon-180.png' });
     n.onclick = () => { window.focus(); onClick?.(); };
   }
+}
+
+/* ---------- notifications push (même app fermée) ---------- */
+const VAPID_PUBLIC = 'BHpDuxwr1C3KNDYtIOxyBBQ90ZcnWjbI-q9Zav9q0Qke78UOOJBmxjFnha-KoGX-XSAOf0K7dMFkcB2t3xG_744';
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let pushEndpoint = null, heartbeat = null;
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64uBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+async function currentSub() {
+  if (!pushSupported()) return null;
+  return (await navigator.serviceWorker.ready).pushManager.getSubscription();
+}
+async function saveSub(sub) {
+  const j = sub.toJSON();
+  pushEndpoint = sub.endpoint;
+  const { error } = await sb.from('wz_push_subs').upsert({ endpoint: j.endpoint, user_id: me.id, p256dh: j.keys.p256dh, auth: j.keys.auth,
+    active_at: document.visibilityState === 'visible' ? new Date().toISOString() : null });
+  if (error) console.warn('push', error.message);
+}
+// Quand l'app est à l'écran, le serveur n'envoie pas de push à cet appareil (l'alerte s'affiche déjà dans l'app).
+function markActive(leaving = false) {
+  if (!me || !pushEndpoint) return;
+  sb.from('wz_push_subs').update({ active_at: !leaving && document.visibilityState === 'visible' ? new Date().toISOString() : null })
+    .eq('endpoint', pushEndpoint).then(() => {});
+}
+document.addEventListener('visibilitychange', () => markActive());
+window.addEventListener('pagehide', () => markActive(true));
+
+async function initPush() {
+  if (DEMO || !pushSupported() || !me) return refreshPushUI();
+  try {
+    if (Notification.permission === 'granted') {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
+      if (me) await saveSub(sub);
+    } else if (Notification.permission === 'default') {
+      setTimeout(() => me && toast('MSG', '🔔 Active les notifications pour recevoir les messages même app fermée', () => switchTab('profile')), 2500);
+    }
+  } catch (e) { console.warn('push', e); }
+  clearInterval(heartbeat);
+  heartbeat = setInterval(() => document.visibilityState === 'visible' && markActive(), 20000);
+  refreshPushUI();
+}
+async function enablePush() {
+  const btn = $('push-btn'); btn.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
+      await saveSub(sub);
+      toast('MSG', '🔔 Notifications activées sur cet appareil !');
+    }
+  } catch (e) { toast('MSG', 'Impossible d\'activer les notifications : ' + render(e.message || String(e))); }
+  btn.disabled = false;
+  refreshPushUI();
+}
+async function disablePush() {
+  clearInterval(heartbeat);
+  try {
+    const sub = await currentSub();
+    if (sub) { await sb.from('wz_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  } catch {}
+  pushEndpoint = null;
+}
+async function refreshPushUI() {
+  const btn = $('push-btn'), info = $('push-info');
+  btn.classList.add('hidden');
+  if (DEMO) { info.textContent = 'Indisponible en mode démo.'; return; }
+  if (!pushSupported()) {
+    info.textContent = isIOS && !isStandalone
+      ? 'Sur iPhone : touche Partager ⬆️ puis « Sur l’écran d’accueil », ouvre MSG depuis la nouvelle icône, puis reviens ici.'
+      : 'Ce navigateur ne gère pas les notifications.';
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    info.textContent = 'Notifications bloquées. Réautorise-les dans les réglages (Réglages › Notifications › MSG sur iPhone).';
+    return;
+  }
+  const on = Notification.permission === 'granted' && !!(await currentSub());
+  info.textContent = on ? '✅ Activées sur cet appareil, même quand MSG est fermé.' : 'Reçois les messages même quand MSG est fermé.';
+  btn.textContent = on ? 'Désactiver sur cet appareil' : 'Activer les notifications';
+  btn.className = on ? 'btn-ghost slim' : 'btn-primary slim';
+}
+$('push-btn').onclick = async () => {
+  if (pushEndpoint && Notification.permission === 'granted') { await disablePush(); refreshPushUI(); } else enablePush();
+};
+// Ouvre la bonne vue quand on touche une notification (?chat=<id> ou ?notif).
+function handleLink(href) {
+  if (!me || DEMO) return;
+  const q = new URL(href, location.href).searchParams;
+  if (q.get('chat')) openConversation(q.get('chat'));
+  else if (q.has('notif')) openSheet('notif');
+  if (q.has('chat') || q.has('notif')) history.replaceState(null, '', location.pathname);
 }
 
 /* ---------- connexion ---------- */
@@ -178,6 +274,7 @@ $('logout').onclick = logout;
 async function logout() {
   closeSheet();
   if (DEMO) { location.href = location.pathname; return; }
+  await disablePush();
   await stop();
   await sb.auth.signOut();
   showLogin();
@@ -202,9 +299,8 @@ async function start(statusAtLogin) {
   showApp();
   await loadContacts();
   await connectRealtime();
-  if ('Notification' in window && Notification.permission === 'default') {
-    document.addEventListener('click', () => Notification.requestPermission(), { once: true });
-  }
+  await initPush();
+  handleLink(location.href);
 }
 
 function showApp() {
@@ -648,7 +744,10 @@ $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
   sp.addEventListener('click', () => sp.classList.add('skip'));
   setTimeout(() => sp.isConnected && done(), 4000);
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') handleLink(e.data.url); });
+}
 const { data: { session } } = await sb.auth.getSession();
 if (DEMO) startDemo();
 else if (recovering && session) showReset();
