@@ -1,5 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { WINKS, winkById, playWink } from './winks.js';
+
+/* ---------- Winks : réglage d'animation (full = complètes, reduced = réduites, tap = seulement au toucher) ---------- */
+function winkMode() {
+  let v; try { v = localStorage.getItem('wizbo-winks'); } catch {}
+  if (['full', 'reduced', 'tap'].includes(v)) return v;
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full';
+}
+const autoWink = (id) => { const m = winkMode(); if (m !== 'tap') playWink(id, { reduced: m === 'reduced' }); };
+const replayWink = (id) => playWink(id, { reduced: winkMode() === 'reduced' });
 
 // À lire avant que Supabase ne nettoie l'adresse : arrive-t-on depuis le lien « mot de passe oublié » ?
 let recovering = /type=recovery/.test(location.hash);
@@ -565,7 +575,7 @@ async function loadConversations() {
   for (const [id, m] of last) {
     const p = profileOf(id); if (!p) continue;
     const prefix = m.sender === me.id ? 'Toi : ' : '';
-    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : m.kind === 'gif' ? '🎞️ GIF' : render(m.body.slice(0, 80));
+    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : m.kind === 'gif' ? '🎞️ GIF' : m.kind === 'wink' ? `✨ Wink ${esc(winkById(m.body)?.label ?? '')}` : render(m.body.slice(0, 80));
     const row = contactRow(p, prefix + txt);
     row.querySelector('.row-main').insertAdjacentHTML('afterend', `<span class="row-time">${fmtTime(m.created_at)}</span>`);
     box.append(row);
@@ -607,6 +617,12 @@ function openSheet(kind) {
           `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><img src="icons/theme-${i}.png" alt="">${l}</button>`).join('')}
       </div>
       <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
+      <div class="sheet-section">Animations des Winks</div>
+      <div class="seg" id="s-winks" role="radiogroup" aria-label="Animations des Winks">
+        ${[['full', 'Complètes'], ['reduced', 'Réduites'], ['tap', 'Au toucher']].map(([v, l]) =>
+          `<button type="button" role="radio" data-v="${v}" aria-checked="${winkMode() === v}">${l}</button>`).join('')}
+      </div>
+      <p class="seg-hint">${{ full: 'Les Winks reçus se jouent en entier.', reduced: 'Version courte et calme, sans mouvements ni confettis.', tap: 'Aucune lecture automatique : touche un Wink pour le voir.' }[winkMode()]}</p>
       <div class="sheet-section">Notifications</div>
       <div class="push-box"><p class="push-info" id="push-info"></p><button type="button" class="btn-primary slim hidden" id="push-btn">Activer les notifications</button></div>
       <div class="sheet-section">Confidentialité</div>
@@ -624,6 +640,7 @@ function openSheet(kind) {
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
     $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
+    $('s-winks').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('wizbo-winks', b.dataset.v); } catch {} openSheet('settings'); };
     $('s-receipts').onclick = async () => {
       await updateMe({ read_receipts: me.read_receipts === false });
       openSheet('settings');
@@ -736,12 +753,13 @@ function onIncoming(m) {
   if (openChat === m.sender) {
     appendMessage(m);
     $('typing').textContent = '';
+    if (m.kind === 'wink' && document.visibilityState === 'visible') autoWink(m.body);
   } else {
     unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
     renderContacts();
     if (currentTab === 'convs') loadConversations();
     const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">'
-      : m.kind === 'sticker' ? 'a envoyé un sticker' : m.kind === 'photo' ? 'a envoyé une photo 📷' : m.kind === 'gif' ? 'a envoyé un GIF' : `dit : ${render(m.body.slice(0, 80))}`;
+      : m.kind === 'sticker' ? 'a envoyé un sticker' : m.kind === 'photo' ? 'a envoyé une photo 📷' : m.kind === 'gif' ? 'a envoyé un GIF' : m.kind === 'wink' ? `t'a envoyé un Wink ✨ ${esc(winkById(m.body)?.label ?? '')}` : `dit : ${render(m.body.slice(0, 80))}`;
     toast(p?.pseudo ?? 'Wizbo', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
@@ -801,6 +819,12 @@ function appendMessage(m) {
   } else if (m.kind === 'sticker') {
     el.className = 'msg sticker' + (mine ? ' me' : '');
     el.innerHTML = `<img src="stickers/${esc(m.body)}.webp" alt="Sticker"><span class="who">${fmtTime(m.created_at)}</span>`;
+  } else if (m.kind === 'wink') {
+    const w = winkById(m.body);
+    el.className = 'msg wink' + (mine ? ' me' : '');
+    el.innerHTML = `<span class="who">${fmtTime(m.created_at)}</span><button type="button" class="wink-card" aria-label="Rejouer le Wink ${esc(w?.label ?? '')}">
+      <img src="${w ? w.pose : 'winks/joyeux.webp'}" alt=""><span><b>${w ? `Wink · ${esc(w.label)}` : 'Wink'}</b><small>${w ? '▶ Rejouer' : 'Mets Wizbo à jour pour le voir'}</small></span></button>`;
+    el.querySelector('.wink-card').onclick = () => w && replayWink(w.id);
   } else if (m.kind === 'gif') {
     el.className = 'msg photo gif' + (mine ? ' me' : '');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><img alt="GIF" src="${gifUrl(m.body)}">`;
@@ -968,6 +992,7 @@ async function send(kind, body = '') {
   const { data, error } = await sb.from('wz_messages').insert({ sender: me.id, recipient: to, kind, body }).select().single();
   if (error) return toast('Wizbo', 'Message non envoyé : ce contact doit d\'abord t\'avoir accepté.');
   if (openChat === to) appendMessage(data);
+  if (kind === 'wink') autoWink(body);
 }
 
 /* ---------- champ de saisie (émojis affichés en image pendant l'écriture) ---------- */
@@ -1057,6 +1082,12 @@ $('emo-grid').onclick = (e) => {
   if (!isMobile()) inputEl.focus();
 };
 $('stk-grid').innerHTML = STICKERS.map((s) => `<button type="button" data-s="${s}"><img src="stickers/${s}.webp" alt="" loading="lazy"></button>`).join('');
+$('wink-grid').innerHTML = WINKS.map((w) => `<button type="button" data-w="${w.id}"><img src="${w.pose}" alt="" loading="lazy">${esc(w.label)}</button>`).join('');
+$('wink-grid').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  closePanel();
+  send('wink', b.dataset.w);
+};
 $('stk-grid').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   closePanel();
@@ -1069,6 +1100,7 @@ document.querySelector('.emo-tabs').onclick = (e) => {
   $('stk-grid').classList.toggle('hidden', b.dataset.t !== 'stk');
   $('emo-grid').classList.toggle('hidden', b.dataset.t !== 'emo');
   $('gif-box').classList.toggle('hidden', b.dataset.t !== 'gif');
+  $('wink-grid').classList.toggle('hidden', b.dataset.t !== 'wink');
   if (b.dataset.t === 'gif') loadGifs();
 };
 function closePanel() { $('emo-panel').classList.add('hidden'); $('plus-btn').classList.remove('open'); }

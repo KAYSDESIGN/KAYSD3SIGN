@@ -769,3 +769,45 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 }
 [data-theme="dark"] .msg.bub::before { background: radial-gradient(closest-side, rgba(255,255,255,0.22), rgba(255,255,255,0)); }
 [data-theme="dark"] .msg.bub .meta { color: rgba(220, 228, 255, 0.6); }
+
+/* ---------- Winks (animations plein écran) ---------- */
+.wk-stage { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, rgba(140, 220, 255, 0.35), rgba(120, 140, 255, 0.12) 45%, rgba(0,0,0,0) 70%); }
+.wk-stage.night { background: radial-gradient(circle at 50% 42%, rgba(70, 90, 190, 0.35), rgba(12, 18, 60, 0.55) 70%); }
+.wk-box { position: relative; width: 190px; height: 190px; margin-top: -8vh; }
+.wk-layer { position: absolute; inset: 0; }
+.wk-body { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(30, 80, 200, 0.35)); }
+.wk-fx { position: absolute; pointer-events: none; }
+.wk-stage svg { display: block; overflow: visible; width: 100%; height: 100%; stroke: none; }
+.wk-arm { position: absolute; left: 73%; top: 38%; width: 26%; height: auto; transform-origin: 15% 80%; }
+.wk-hat { position: absolute; left: 57%; top: -24px; width: 58px; height: 58px; transform-origin: 50% 90%; }
+.wk-ha { font-weight: 900; font-size: 22px; line-height: 1; color: #ff5fa2; text-shadow: 0 2px 0 #fff, 0 3px 8px rgba(255, 95, 162, 0.4); white-space: nowrap; }
+.wk-z { font-weight: 900; font-family: inherit; color: #dfe7ff; text-shadow: 0 0 8px rgba(160, 180, 255, 0.9), 0 2px 0 #6f7fe0; }
+.wk-confetti { width: 8px; height: 12px; }
+
+/* Wink dans l'historique */
+.msg.wink { padding: 6px 8px 8px; background: none; border: 0; box-shadow: none; align-items: flex-start; }
+.msg.wink.me { align-items: flex-end; }
+.msg.wink .who { margin: 0 6px 4px; }
+.wink-card { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 22px; cursor: pointer; font: inherit; color: #16205e;
+  background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0) 50%), linear-gradient(120deg, rgba(220, 235, 255, 0.9), rgba(205, 225, 255, 0.85));
+  border: 1px solid rgba(255,255,255,0.95); box-shadow: inset 0 1.5px 1px rgba(255,255,255,0.95), 0 5px 14px rgba(80, 96, 190, 0.13); }
+.msg.wink.me .wink-card { background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 50%), linear-gradient(120deg, rgba(186, 246, 216, 0.92), rgba(150, 226, 252, 0.92)); }
+.wink-card img { width: 54px; height: 54px; object-fit: contain; }
+.wink-card span { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.wink-card b { font-size: 15px; font-weight: 900; }
+.wink-card small { font-size: 12px; font-weight: 800; color: #2a7fd0; }
+[data-theme="dark"] .wink-card { color: #eef2ff; background: linear-gradient(165deg, rgba(160, 180, 255, 0.22), rgba(110, 130, 225, 0.16)); border-color: rgba(200, 215, 255, 0.28); box-shadow: 0 6px 16px rgba(0,0,0,0.3); }
+[data-theme="dark"] .msg.wink.me .wink-card { background: linear-gradient(120deg, rgba(70, 200, 150, 0.45), rgba(45, 160, 220, 0.45)); }
+[data-theme="dark"] .wink-card small { color: #8fd0ff; }
+
+/* Onglet Winks du panneau + */
+.wink-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-height: 200px; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
+.wink-grid button { border: 0; background: none; padding: 4px 2px; border-radius: 16px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 12px; font-weight: 800; color: var(--muted); }
+.wink-grid button:active { background: rgba(120, 160, 255, 0.15); }
+.wink-grid img { width: 56px; height: 56px; object-fit: contain; }
+.wink-grid .wk-tag { font-size: 9px; font-weight: 900; color: #fff; background: linear-gradient(100deg, #7c5cf0, #3fc6ff); border-radius: 999px; padding: 0 5px; margin-top: -10px; position: relative; }
+.emo-panel { width: min(340px, calc(100% - 24px)); }
+.emo-tabs { gap: 2px; }
+.emo-tabs button { padding: 5px 8px; font-size: 12.5px; }
+

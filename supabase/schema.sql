@@ -321,3 +321,65 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.wz_is_admin(), public.wz_set_giphy_key(text), public.wz_has_giphy_key() from public, anon;
 grant execute on function public.wz_is_admin(), public.wz_set_giphy_key(text), public.wz_has_giphy_key() to authenticated;
+-- Winks : animations courtes (kind 'wink', body = identifiant du Wink, ex. 'bisou').
+alter table wz_messages drop constraint wz_messages_kind_check;
+alter table wz_messages add constraint wz_messages_kind_check check (kind = any (array['text','wizz','sticker','photo','gif','wink']));
+alter table wz_messages add constraint wz_messages_wink_check check (kind <> 'wink' or body ~ '^[a-z0-9_]{2,24}$');
+
+create or replace function wz_push_on_message() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  select pseudo into who from wz_profiles where id = new.sender;
+  perform wz_push(new.recipient, who,
+    case new.kind when 'wizz' then 'vient de t''envoyer un Wizz !' when 'sticker' then 'a envoyé un sticker'
+      when 'photo' then '📷 a envoyé une photo' when 'gif' then 'a envoyé un GIF' when 'wink' then '✨ t''a envoyé un Wink'
+      else left(new.body, 140) end,
+    'chat-' || new.sender, '?chat=' || new.sender,
+    case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind, new.id);
+  return new;
+end $$;
+create or replace function wz_bot_reply() returns trigger language plpgsql security definer set search_path = public as $fn$
+declare
+  t text := lower(coalesce(new.body, ''));
+  r text;
+  canned text[] := array[
+    'Haha trop bien :D', 'Ah ouais ? Raconte-moi tout !', 'Je suis d''accord avec toi ;)',
+    'Mdr (y)', 'Oh c''est cool ça <3', 'Hmm... je réfléchis :P', 'Grave ! B)', 'Tu m''étonnes :O'];
+begin
+  if not exists (select 1 from wz_profiles where id = new.recipient and is_bot) then return new; end if;
+  if exists (select 1 from wz_profiles where id = new.sender and is_bot) then return new; end if;
+  -- Léa lit tout de suite (pratique pour tester les accusés de lecture).
+  update wz_messages set delivered_at = now(), read_at = now() where id = new.id;
+  if new.kind = 'wizz' then
+    insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wizz', '');
+    r := 'Hé ! Pas besoin de me secouer comme ça :D';
+  elsif new.kind = 'sticker' then
+    insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'sticker',
+      (array['01_joyeux','02_rire','03_amoureux','04_clin_oeil','09_ravi_vert','10_bisou','14_emerveille','15_taquin'])[1 + floor(random() * 8)::int]);
+    return new;
+  elsif new.kind = 'wink' then
+    insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wink',
+      (array['bisou','fou_rire','coucou','fete','bonne_nuit','surprise'])[1 + floor(random() * 6)::int]);
+    return new;
+  elsif new.kind = 'gif' then
+    r := (array['Hahaha ce GIF :D', 'Mdr trop bien (y)', 'Exactement ça ;)'])[1 + floor(random() * 3)::int];
+  elsif new.kind = 'photo' then
+    r := (array['Trop belle ta photo ! <3', 'Waouh :O', 'Haha j''adore :D', 'Super photo (y)'])[1 + floor(random() * 4)::int];
+  elsif t ~ '(salut|bonjour|coucou|hello|slt|yo\M|hey|bonsoir)' then
+    r := 'Coucou ! :) Contente de te voir sur Wizbo !';
+  elsif t ~ '(ça va|ca va|cv|comment tu vas)' then
+    r := 'Ça va super et toi ? :D';
+  elsif t ~ '(qui es|t''es qui|tu es qui|bot|robot)' then
+    r := 'Je suis Léa, une amie de test 🤖 Tu peux m''écrire ou m''envoyer un Wizz pour tester l''app !';
+  elsif t ~ '(merci|thx)' then
+    r := 'De rien ! <3';
+  elsif t ~ '(bye|ciao|bonne nuit|à plus|a plus|\+\+)' then
+    r := 'À plus ! (y)';
+  elsif t ~ '\?\s*$' then
+    r := (array['Bonne question :P', 'Euh... oui ? :D', 'Je dirais non ;)', 'Peut-être bien ! B)'])[1 + floor(random() * 4)::int];
+  else
+    r := canned[1 + floor(random() * array_length(canned, 1))::int];
+  end if;
+  insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'text', r);
+  return new;
+end $fn$;
