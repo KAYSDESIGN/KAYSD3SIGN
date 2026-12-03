@@ -934,20 +934,35 @@ $('chat-back').onclick = closeChat;
 
 // Clavier ouvert (iPhone) : la conversation prend exactement la zone visible,
 // pour que l'en-tête (nom de l'ami) reste affiché au-dessus.
+let fullH = 0; // hauteur de l'écran sans clavier
 function fitChat() {
   const vv = window.visualViewport, c = $('chat');
-  if (!vv || c.classList.contains('hidden')) return;
+  if (c.classList.contains('hidden')) return;
   const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  c.style.top = `${Math.max(0, vv.offsetTop)}px`;
-  c.style.height = `${vv.height}px`;
-  c.classList.toggle('kb-open', vv.height < window.innerHeight - 120);
+  // Selon la version d'iOS, c'est la zone visible, la fenêtre ou le document qui rétrécit avec le clavier.
+  const h = Math.min(vv?.height ?? Infinity, window.innerHeight, document.documentElement.clientHeight);
+  const top = Math.max(0, vv?.offsetTop ?? 0);
+  if (!inputHasFocus()) fullH = Math.max(fullH, h);
+  c.style.top = `${top}px`;
+  c.style.height = `${h}px`;
+  c.classList.toggle('kb-open', fullH && h < fullH - 120);
   if (atBottom) box.scrollTop = box.scrollHeight;
+  if (me?.isAdmin) showKbDebug(h, top);
 }
+const inputHasFocus = () => ['send-input', 'gif-q'].includes(document.activeElement?.id);
 window.visualViewport?.addEventListener('resize', fitChat);
 window.visualViewport?.addEventListener('scroll', fitChat);
+window.addEventListener('resize', fitChat);
+// Diagnostic temporaire (administrateur seulement) : mesures renvoyées par l'iPhone.
+function showKbDebug(h, top) {
+  let d = $('kb-debug');
+  if (!d) { d = document.createElement('div'); d.id = 'kb-debug'; $('chat').append(d); }
+  const vv = window.visualViewport;
+  d.textContent = `vv ${Math.round(vv?.height ?? -1)} · top ${Math.round(vv?.offsetTop ?? -1)} · win ${innerHeight} · doc ${document.documentElement.clientHeight} · écran ${screen.height} · appliqué ${Math.round(h)}/${Math.round(top)} · focus ${inputHasFocus() ? 'oui' : 'non'}`;
+}
 // iPhone : le clavier s'ouvre en animation ; on recale pendant ~1 s pour suivre la position finale.
 function followKeyboard() {
-  const end = Date.now() + 1000;
+  const end = Date.now() + 1500;
   const step = () => { fitChat(); if (Date.now() < end) requestAnimationFrame(step); };
   step();
 }
