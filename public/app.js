@@ -843,6 +843,14 @@ document.querySelector('.emo-tabs').onclick = (e) => {
   $('emo-grid').classList.toggle('hidden', b.dataset.t !== 'emo');
 };
 $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
+// Un toucher sur la conversation (ou l'en-tête) ferme le panneau stickers / émojis.
+for (const id of ['messages', 'chat-head-zone']) {
+  $(id)?.addEventListener('click', (e) => {
+    if (e.target.closest('.msg.photo img')) return; // ouvrir une photo reste possible
+    $('emo-panel').classList.add('hidden');
+  });
+}
+$('send-input').addEventListener('focus', () => $('emo-panel').classList.add('hidden'));
 
 /* ---------- lancement ---------- */
 // Animation de démarrage : se retire seule à la fin, ou plus tôt d'un toucher.
