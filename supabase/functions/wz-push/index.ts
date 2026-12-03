@@ -49,11 +49,11 @@ const rest = (path: string, init: RequestInit = {}) =>
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST' || req.headers.get('x-wz-secret') !== SECRET) return new Response('forbidden', { status: 403 });
-  const { user_id, title, body, tag, url } = await req.json();
+  const { user_id, title, body, tag, url, icon } = await req.json();
   // Les appareils où l'app est ouverte à l'écran (heartbeat récent) ont déjà l'alerte dans l'app.
   const since = new Date(Date.now() - 45_000).toISOString();
   const subs = await (await rest(`wz_push_subs?user_id=eq.${user_id}&or=(active_at.is.null,active_at.lt.${since})&select=endpoint,p256dh,auth`)).json();
-  const payload = enc.encode(JSON.stringify({ title, body, tag, url }));
+  const payload = enc.encode(JSON.stringify({ title, body, tag, url, icon }));
   const results = await Promise.all((subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
     try {
       const r = await fetch(s.endpoint, {

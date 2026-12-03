@@ -190,7 +190,7 @@ create policy wz_push_own on public.wz_push_subs for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Envoie une notif push à un utilisateur via la fonction Edge wz-push.
-create or replace function public.wz_push(target uuid, title text, body text, tag text, url text)
+create or replace function public.wz_push(target uuid, title text, body text, tag text, url text, icon text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare s text;
 begin
@@ -198,18 +198,19 @@ begin
   select decrypted_secret into s from vault.decrypted_secrets where name = 'wz_push_secret';
   perform net.http_post(
     url := 'https://lsaztmwydeuvavtehihi.supabase.co/functions/v1/wz-push',
-    body := jsonb_build_object('user_id', target, 'title', title, 'body', body, 'tag', tag, 'url', url),
+    body := jsonb_build_object('user_id', target, 'title', title, 'body', body, 'tag', tag, 'url', url, 'icon', icon),
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-wz-secret', s));
 end $$;
-revoke all on function public.wz_push(uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.wz_push(uuid, text, text, text, text, text) from public, anon, authenticated;
 
 create or replace function public.wz_push_on_message() returns trigger language plpgsql security definer set search_path = public as $$
 declare who text;
 begin
   select pseudo into who from wz_profiles where id = new.sender;
   perform wz_push(new.recipient, who,
-    case when new.kind = 'wizz' then '⚡ vient de t''envoyer un Wizz !' else left(new.body, 140) end,
-    'chat-' || new.sender, '?chat=' || new.sender);
+    case when new.kind = 'wizz' then 'vient de t''envoyer un Wizz !' else left(new.body, 140) end,
+    'chat-' || new.sender, '?chat=' || new.sender,
+    case when new.kind = 'wizz' then 'icons/wizz.png' end);
   return new;
 end $$;
 drop trigger if exists wz_push_on_message on public.wz_messages;

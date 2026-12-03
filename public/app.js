@@ -497,7 +497,7 @@ async function loadConversations() {
   for (const [id, m] of last) {
     const p = profileOf(id); if (!p) continue;
     const prefix = m.sender === me.id ? 'Toi : ' : '';
-    const txt = m.kind === 'wizz' ? '⚡ Wizz !' : render(m.body.slice(0, 80));
+    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : render(m.body.slice(0, 80));
     const row = contactRow(p, prefix + txt);
     row.querySelector('.row-main').insertAdjacentHTML('afterend', `<span class="row-time">${fmtTime(m.created_at)}</span>`);
     box.append(row);
@@ -637,7 +637,7 @@ function onIncoming(m) {
     unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
     renderContacts();
     if (currentTab === 'convs') loadConversations();
-    const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz !' : `dit : ${render(m.body.slice(0, 80))}`;
+    const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">' : `dit : ${render(m.body.slice(0, 80))}`;
     toast(p?.pseudo ?? 'MSG', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
@@ -646,6 +646,10 @@ function doShake() {
   const el = openChat ? $('chat') : document.body;
   el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   navigator.vibrate?.([80, 40, 80, 40, 120]);
+  const pop = document.createElement('img');
+  pop.className = 'wizz-pop'; pop.src = 'icons/wizz.png'; pop.alt = '';
+  pop.addEventListener('animationend', () => pop.remove());
+  document.body.append(pop);
 }
 
 /* ---------- conversation ---------- */
@@ -686,7 +690,7 @@ function appendMessage(m) {
   const el = document.createElement('div');
   if (m.kind === 'wizz') {
     el.className = 'msg wizz';
-    el.textContent = mine ? `Tu as envoyé un Wizz ! (${fmtTime(m.created_at)})` : `${p?.pseudo ?? ''} t'a envoyé un Wizz ! (${fmtTime(m.created_at)})`;
+    el.innerHTML = '<img class="wz-ico" src="icons/wizz.png" alt="">' + (mine ? `Tu as envoyé un Wizz ! (${fmtTime(m.created_at)})` : `${render(p?.pseudo ?? '')} t'a envoyé un Wizz ! (${fmtTime(m.created_at)})`);
   } else {
     el.className = 'msg' + (mine ? ' me' : '');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span>${render(m.body)}`;
