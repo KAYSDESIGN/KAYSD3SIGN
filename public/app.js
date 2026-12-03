@@ -941,11 +941,8 @@ function fitChat() {
   const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   // Selon la version d'iOS, c'est la zone visible, la fenêtre ou le document qui rétrécit avec le clavier.
   const h = Math.min(vv?.height ?? Infinity, window.innerHeight, document.documentElement.clientHeight);
-  const top = Math.max(0, vv?.offsetTop ?? 0);
   if (!inputHasFocus()) fullH = Math.max(fullH, h);
   c.classList.toggle('kb-open', fullH && h < fullH - 120);
-  // La conversation est simplement collée aux bords de la fenêtre (top 0 / bottom 0) :
-  // sur iPhone, c'est la fenêtre elle-même qui s'arrête au-dessus du clavier.
   // Seule la hauteur de la zone visible est fiable ; on ne déplace jamais le haut (sinon iOS décale tout).
   c.style.top = '0px'; c.style.height = vv && vv.height < window.innerHeight - 1 ? `${vv.height}px` : '';
   if (scrollY || document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
