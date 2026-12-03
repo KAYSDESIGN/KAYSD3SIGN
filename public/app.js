@@ -390,6 +390,7 @@ async function start(statusAtLogin) {
   await loadContacts();
   await connectRealtime();
   sb.rpc('wz_mark_delivered').then(() => {});
+  loadUnread();
   sb.rpc('wz_is_admin').then(({ data }) => { if (me) me.isAdmin = !!data; });
   await initPush();
   beat();
@@ -915,14 +916,18 @@ async function openConversation(id) {
     .order('created_at', { ascending: false }).limit(100);
   if (openChat !== id) return;
   $('messages').innerHTML = '';
-  lastDay = null;
+  lastDay = null; shownIds.clear();
   (data ?? []).reverse().forEach(appendMessage);
+  markOpened(id);
   markSeen(id);
   if (!data?.length) $('messages').innerHTML = `<div class="day">Dis bonjour 👋</div>`;
 }
 
 let lastDay = null;
+const shownIds = new Set(); // messages déjà affichés dans la conversation ouverte (évite les doublons au rattrapage)
 function appendMessage(m) {
+  if (m.id != null) { if (shownIds.has(m.id)) return; shownIds.add(m.id); }
+  if (m.sender !== me.id && openChat === m.sender && document.visibilityState === 'visible') markOpened(m.sender, m.created_at);
   const box = $('messages');
   box.querySelector('.day:only-child')?.remove();
   const day = new Date(m.created_at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -986,6 +991,55 @@ function updateTicks(m) {
   const el = $('messages').querySelector(`.msg[data-id="${m.id}"]`);
   if (el) setTick(el, m);
 }
+/* ---------- messages reçus hors ligne : non-lus conservés + rattrapage au retour ---------- */
+// Dernière ouverture de chaque conversation, mémorisée sur l'appareil (les non-lus survivent à la fermeture de l'app).
+const openedKey = () => `wizbo-opened-${me?.id}`;
+function openedMap() { try { return JSON.parse(localStorage.getItem(openedKey()) || '{}'); } catch { return {}; } }
+function markOpened(id, at) {
+  const m = openedMap(); const t = at ? new Date(at).toISOString() : new Date().toISOString();
+  if (!m[id] || m[id] < t) { m[id] = t; try { localStorage.setItem(openedKey(), JSON.stringify(m)); } catch {} }
+}
+async function loadUnread() {
+  if (!me || DEMO) return;
+  const { data } = await sb.from('wz_messages').select('sender, created_at, read_at').eq('recipient', me.id).order('created_at', { ascending: false }).limit(300);
+  if (!me) return;
+  const opened = openedMap(), counts = new Map();
+  for (const m of data ?? []) {
+    if (m.sender === openChat && document.visibilityState === 'visible') continue;
+    const seen = opened[m.sender];
+    if (seen ? m.created_at > seen : (!m.read_at && Date.now() - new Date(m.created_at) < 3 * 864e5)) counts.set(m.sender, (counts.get(m.sender) ?? 0) + 1);
+  }
+  unread.clear(); for (const [k, v] of counts) unread.set(k, v);
+  renderContacts();
+}
+// Retour dans l'app (ou retour du réseau) : on récupère ce qui est arrivé pendant l'absence.
+let catchingUp = false;
+async function catchUp() {
+  if (!me || DEMO || catchingUp || document.visibilityState !== 'visible') return;
+  catchingUp = true;
+  try {
+    await sb.rpc('wz_mark_delivered');
+    const id = openChat;
+    if (id) {
+      const { data } = await sb.from('wz_messages').select('*')
+        .or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`)
+        .order('created_at', { ascending: false }).limit(100);
+      if (openChat === id) {
+        for (const m of (data ?? []).reverse()) {
+          if (!shownIds.has(m.id)) { appendMessage(m); if (m.kind === 'wizz' && m.sender === id) doShake(); }
+          else if (m.sender === me.id) updateTicks(m);
+        }
+        markSeen(id);
+      }
+    }
+    await loadUnread();
+    if (currentTab === 'convs') loadConversations();
+  } finally { catchingUp = false; }
+}
+document.addEventListener('visibilitychange', catchUp);
+window.addEventListener('online', catchUp);
+window.addEventListener('pageshow', (e) => { if (e.persisted) catchUp(); });
+
 // Je reçois / je lis : on prévient l'expéditeur.
 function markSeen(from) {
   if (!me || DEMO) return;

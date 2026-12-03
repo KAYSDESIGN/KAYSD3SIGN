@@ -47,13 +47,31 @@ async function encrypt(payload: Uint8Array, p256dh: string, auth: string) {
 const rest = (path: string, init: RequestInit = {}) =>
   fetch(`${SB_URL}/rest/v1/${path}`, { ...init, headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) } });
 
+// Signature d'accusé de réception : seul le téléphone qui a reçu la notification la connaît.
+async function ackSig(msg: number) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(`ack:${msg}`)));
+  return [...sig].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
 Deno.serve(async (req) => {
-  if (req.method !== 'POST' || req.headers.get('x-wz-secret') !== SECRET) return new Response('forbidden', { status: 403 });
+  if (req.method !== 'POST') return new Response('forbidden', { status: 403 });
+  // Accusé envoyé par le service worker du destinataire : le message est vraiment arrivé sur son téléphone.
+  if (req.headers.get('x-wz-secret') !== SECRET) {
+    try {
+      const { ack, sig } = JSON.parse(await req.text());
+      const id = Number(ack);
+      if (!Number.isSafeInteger(id) || typeof sig !== 'string' || sig !== await ackSig(id)) return new Response('forbidden', { status: 403 });
+      await rest(`wz_messages?id=eq.${id}&delivered_at=is.null`, { method: 'PATCH', body: JSON.stringify({ delivered_at: new Date().toISOString() }) });
+      return new Response('ok');
+    } catch { return new Response('forbidden', { status: 403 }); }
+  }
   const { user_id, title, body, tag, url, icon, kind, msg } = await req.json();
   // Les appareils où l'app est ouverte à l'écran (heartbeat récent) ont déjà l'alerte dans l'app.
   const since = new Date(Date.now() - 45_000).toISOString();
   const subs = await (await rest(`wz_push_subs?user_id=eq.${user_id}&or=(active_at.is.null,active_at.lt.${since})&select=endpoint,p256dh,auth`)).json();
-  const payload = enc.encode(JSON.stringify({ title, body, tag, url, icon, kind }));
+  const ack = msg ? { ack: Number(msg), sig: await ackSig(Number(msg)), ackUrl: `${SB_URL}/functions/v1/wz-push` } : {};
+  const payload = enc.encode(JSON.stringify({ title, body, tag, url, icon, kind, ...ack }));
   const results = await Promise.all((subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
     try {
       const r = await fetch(s.endpoint, {
@@ -65,9 +83,7 @@ Deno.serve(async (req) => {
       return r.status;
     } catch (e) { return String(e); }
   }));
-  // Accepté par le service push (Apple/Google) : le message compte comme « reçu ».
-  if (msg && results.some((r) => r === 201 || r === 200)) {
-    await rest(`wz_messages?id=eq.${Number(msg)}&delivered_at=is.null`, { method: 'PATCH', body: JSON.stringify({ delivered_at: new Date().toISOString() }) });
-  }
+  // Le message ne passe PAS « reçu » ici (le service push peut le garder en attente si le téléphone est éteint) :
+  // c'est le téléphone qui confirme à l'arrivée de la notification (accusé ci-dessus), ou l'app à son ouverture.
   return Response.json({ sent: results });
 });
