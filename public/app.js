@@ -811,14 +811,16 @@ function appendMessage(m) {
     photoUrl(m.body).then((u) => { if (u) img.src = u; else el.classList.add('broken'); });
     img.onclick = () => img.src && openViewer(img.src);
   } else {
-    el.className = 'msg' + (mine ? ' me' : '') + (onlyEmojis(m.body) ? ' jumbo' : ' bub');
-    el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`;
+    const jumbo = onlyEmojis(m.body);
+    el.className = 'msg' + (mine ? ' me' : '') + (jumbo ? ' jumbo' : ' bub');
+    el.innerHTML = jumbo
+      ? `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`
+      : `<span class="txt">${render(m.body)}</span><span class="meta" title="${esc(p?.pseudo ?? '')}">${fmtTime(m.created_at)}</span>`;
   }
   if (mine && m.kind !== 'wizz') {
     el.dataset.id = m.id; el._m = m;
-    // Bulle de texte : coches en bas à droite dans la bulle (comme WhatsApp) ; sinon à côté de l'heure.
-    (el.querySelector('.bub > .txt') ? el.querySelector('.txt') : el.querySelector('.who'))
-      ?.insertAdjacentHTML('beforeend', el.classList.contains('bub') ? `<span class="meta"><img class="tick" alt=""></span>` : `<img class="tick" alt="">`);
+    // Bulle de texte : coches après l'heure, en bas à droite ; sinon à côté de l'heure du haut.
+    (el.querySelector(':scope > .meta') || el.querySelector('.who'))?.insertAdjacentHTML('beforeend', `<img class="tick" alt="">`);
     setTick(el, { ...m, ...tickState.get(m.id) });
   }
   // Les images changent la hauteur en chargeant : on reste en bas si on y était.
