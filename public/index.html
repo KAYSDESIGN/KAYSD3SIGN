@@ -16,6 +16,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Thème appliqué avant l'affichage (évite un flash clair en mode nuit).
+    (function () {
+      var pref = 'light'; try { pref = localStorage.getItem('wizbo-theme') || 'light'; } catch (e) {}
+      var dark = pref === 'dark' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -108,7 +116,6 @@
       <div class="brand"><img src="logo.png" alt=""><span class="wordmark">Wizbo</span></div>
       <div class="top-btns">
         <button class="orb" id="btn-notif" aria-label="Notifications"><svg><use href="#i-bell"/></svg><span class="orb-badge hidden" id="notif-badge"></span></button>
-        <button class="orb" id="btn-mood" aria-label="Mon statut et mon humeur"><svg><use href="#i-smile"/></svg></button>
         <button class="orb" id="btn-settings" aria-label="Paramètres"><svg><use href="#i-gear"/></svg></button>
       </div>
     </header>
@@ -150,8 +157,6 @@
         <div class="emoji-grid" id="avatar-choice-profile"></div>
         <div class="field-label">Notifications</div>
         <div class="push-box"><p class="push-info" id="push-info"></p><button type="button" class="btn-primary slim hidden" id="push-btn">Activer les notifications</button></div>
-        <p class="account" id="my-email"></p>
-        <button class="btn-ghost danger" id="logout">Se déconnecter</button>
       </div>
     </section>
 

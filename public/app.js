@@ -105,6 +105,19 @@ function toast(title, html, onClick, who) {
   }
 }
 
+/* ---------- thème jour / nuit / auto ---------- */
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function themePref() { try { return localStorage.getItem('wizbo-theme') || 'light'; } catch { return 'light'; } }
+function applyTheme() {
+  const pref = themePref();
+  const dark = pref === 'dark' || (pref === 'auto' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#121633' : '#d9e5fd';
+}
+function setTheme(v) { try { localStorage.setItem('wizbo-theme', v); } catch { /* stockage bloqué */ } applyTheme(); }
+darkQuery.addEventListener('change', applyTheme);
+applyTheme();
+
 /* ---------- notifications push (même app fermée) ---------- */
 const VAPID_PUBLIC = 'BHpDuxwr1C3KNDYtIOxyBBQ90ZcnWjbI-q9Zav9q0Qke78UOOJBmxjFnha-KoGX-XSAOf0K7dMFkcB2t3xG_744';
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -293,7 +306,6 @@ function translateError(m = '') {
   return m || 'Une erreur est survenue.';
 }
 
-$('logout').onclick = logout;
 async function logout() {
   closeSheet();
   if (DEMO) { location.href = location.pathname; return; }
@@ -359,13 +371,11 @@ function renderMe() {
   $('my-psm').classList.toggle('hidden', !me.personal_message);
   if (document.activeElement !== $('my-pseudo')) $('my-pseudo').value = me.pseudo;
   if (document.activeElement !== $('my-message')) $('my-message').value = me.personal_message || '';
-  $('my-email').textContent = me.email ? `Connecté avec ${me.email}` : '';
   statusButtons($('status-choice-profile'));
   avatarButtons($('avatar-choice-profile'));
   $('photo-preview').innerHTML = avatar(me, 76);
   $('photo-pick').textContent = isImg(me.avatar) ? 'Changer de photo' : 'Choisir une photo';
   $('photo-remove').classList.toggle('hidden', !isImg(me.avatar));
-  if (sheetKind === 'mood') openSheet('mood');
 }
 async function updateMe(patch) {
   Object.assign(me, patch);
@@ -553,19 +563,19 @@ function openSheet(kind) {
       if (b.dataset.act === 'cancel') await sb.from('wz_contacts').delete().match({ requester: me.id, addressee: id });
       loadContacts();
     };
-  } else if (kind === 'mood') {
-    $('sheet-title').textContent = 'Mon statut';
-    body.innerHTML = '<div class="status-choice" id="sc"></div><div class="sheet-section">Mon avatar</div><button type="button" class="btn-primary slim sheet-photo" id="sheet-photo">📷 Choisir une photo</button><div style="height:10px"></div><div class="emoji-grid" id="ac"></div>';
-    $('sheet-photo').onclick = () => $('photo-input').click();
-    statusButtons($('sc')); avatarButtons($('ac'));
-    body.onclick = null;
   } else if (kind === 'settings') {
     $('sheet-title').textContent = 'Paramètres';
-    body.innerHTML = `<p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
-      <button class="btn-ghost" id="s-profile" type="button">Modifier mon profil</button>
-      <div style="height:10px"></div>
+    const pref = themePref();
+    body.innerHTML = `<div class="sheet-section">Apparence</div>
+      <div class="seg" id="s-theme" role="radiogroup" aria-label="Thème">
+        ${[['light', '☀️', 'Jour'], ['dark', '🌙', 'Nuit'], ['auto', '🌗', 'Auto']].map(([v, i, l]) =>
+          `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><span>${i}</span>${l}</button>`).join('')}
+      </div>
+      <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
+      <div class="sheet-section">Compte</div>
+      <p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
-    $('s-profile').onclick = () => { closeSheet(); switchTab('profile'); };
+    $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
     body.onclick = null;
   }
@@ -573,7 +583,6 @@ function openSheet(kind) {
 function closeSheet() { sheetKind = null; $('sheet').classList.add('hidden'); }
 $('sheet').onclick = (e) => { if (e.target.closest('[data-close]')) closeSheet(); };
 $('btn-notif').onclick = () => openSheet('notif');
-$('btn-mood').onclick = () => openSheet('mood');
 $('btn-settings').onclick = () => openSheet('settings');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
