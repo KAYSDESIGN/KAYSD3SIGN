@@ -154,7 +154,7 @@ async function initPush() {
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
       if (me) await saveSub(sub);
     } else if (Notification.permission === 'default') {
-      setTimeout(() => me && toast('Wizbo', '🔔 Active les notifications pour recevoir les messages même app fermée', () => switchTab('profile')), 2500);
+      setTimeout(() => me && toast('Wizbo', '🔔 Active les notifications pour recevoir les messages même app fermée', () => openSheet('settings')), 2500);
     }
   } catch (e) { console.warn('push', e); }
   clearInterval(heartbeat);
@@ -185,6 +185,7 @@ async function disablePush() {
 }
 async function refreshPushUI() {
   const btn = $('push-btn'), info = $('push-info');
+  if (!btn) return; // la rubrique n'est affichée que dans les Paramètres
   btn.classList.add('hidden');
   if (DEMO) { info.textContent = 'Indisponible en mode démo.'; return; }
   if (!pushSupported()) {
@@ -202,9 +203,9 @@ async function refreshPushUI() {
   btn.textContent = on ? 'Désactiver sur cet appareil' : 'Activer les notifications';
   btn.className = on ? 'btn-ghost slim' : 'btn-primary slim';
 }
-$('push-btn').onclick = async () => {
+async function togglePush() {
   if (pushEndpoint && Notification.permission === 'granted') { await disablePush(); refreshPushUI(); } else enablePush();
-};
+}
 // Ouvre la bonne vue quand on touche une notification (?chat=<id> ou ?notif).
 function handleLink(href) {
   if (!me || DEMO) return;
@@ -572,11 +573,15 @@ function openSheet(kind) {
           `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><span>${i}</span>${l}</button>`).join('')}
       </div>
       <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
+      <div class="sheet-section">Notifications</div>
+      <div class="push-box"><p class="push-info" id="push-info"></p><button type="button" class="btn-primary slim hidden" id="push-btn">Activer les notifications</button></div>
       <div class="sheet-section">Compte</div>
       <p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
     $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
+    $('push-btn').onclick = togglePush;
+    refreshPushUI();
     body.onclick = null;
   }
 }
