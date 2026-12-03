@@ -150,12 +150,24 @@ function toast(title, html, onClick, who) {
 /* ---------- thème jour / nuit / auto ---------- */
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function themePref() { try { return localStorage.getItem('wizbo-theme') || 'light'; } catch { return 'light'; } }
+// Thèmes de couleur : 'wizbo' (défaut, sans attribut) + palettes définies en fin de style.css.
+const PALETTES = [
+  { id: 'wizbo', label: 'Wizbo', sw: 'linear-gradient(135deg, #a9f7b4, #6ee4fb 55%, #b9a8ff)', meta: ['#d9e5fd', '#121633'] },
+  { id: 'candy', label: 'Candy', sw: 'linear-gradient(135deg, #ffb8d6, #e9b8ff 55%, #ffcfae)', meta: ['#fbe3ef', '#2a1430'] },
+  { id: 'ocean', label: 'Océan', sw: 'linear-gradient(135deg, #9ef5e4, #6fdcf2 55%, #86bdff)', meta: ['#d3eff9', '#0b2236'] },
+  { id: 'emeraude', label: 'Émeraude', sw: 'linear-gradient(135deg, #c4f7b4, #86ecc0 55%, #4fd6a6)', meta: ['#d8f5e7', '#0b2620'] },
+  { id: 'miel', label: 'Miel', sw: 'linear-gradient(135deg, #ffeaa6, #ffd36e 55%, #f9b956)', meta: ['#fcf1d6', '#2a2110'] },
+];
+function palettePref() { let v; try { v = localStorage.getItem('wizbo-palette'); } catch {} return PALETTES.some((x) => x.id === v) ? v : 'wizbo'; }
 function applyTheme() {
-  const pref = themePref();
+  const pref = themePref(), pal = palettePref();
   const dark = pref === 'dark' || (pref === 'auto' && darkQuery.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#121633' : '#d9e5fd';
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  if (pal === 'wizbo') delete root.dataset.palette; else root.dataset.palette = pal;
+  document.querySelector('meta[name="theme-color"]').content = PALETTES.find((x) => x.id === pal).meta[dark ? 1 : 0];
 }
+function setPalette(v) { try { localStorage.setItem('wizbo-palette', v); } catch { /* stockage bloqué */ } applyTheme(); }
 function setTheme(v) { try { localStorage.setItem('wizbo-theme', v); } catch { /* stockage bloqué */ } applyTheme(); }
 darkQuery.addEventListener('change', applyTheme);
 applyTheme();
@@ -611,12 +623,17 @@ function openSheet(kind) {
   } else if (kind === 'settings') {
     $('sheet-title').textContent = 'Paramètres';
     const pref = themePref();
-    body.innerHTML = `<div class="sheet-section">Apparence</div>
-      <div class="seg" id="s-theme" role="radiogroup" aria-label="Thème">
+    const pal = palettePref();
+    body.innerHTML = `<div class="sheet-section">Thème</div>
+      <div class="pal-grid" id="s-palette" role="radiogroup" aria-label="Thème de couleur">
+        ${PALETTES.map((x) => `<button type="button" role="radio" data-v="${x.id}" aria-checked="${pal === x.id}"><i style="background:${x.sw}"></i>${x.label}</button>`).join('')}
+      </div>
+      <div class="sheet-section">Mode</div>
+      <div class="seg" id="s-theme" role="radiogroup" aria-label="Mode jour ou nuit">
         ${[['light', 'sun', 'Jour'], ['dark', 'moon', 'Nuit'], ['auto', 'auto', 'Auto']].map(([v, i, l]) =>
           `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><img src="icons/theme-${i}.png" alt="">${l}</button>`).join('')}
       </div>
-      <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
+      <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage clair ou sombre de ton téléphone, avec le thème choisi.' : '&nbsp;'}</p>
       <div class="sheet-section">Animations des Winks</div>
       <div class="seg" id="s-winks" role="radiogroup" aria-label="Animations des Winks">
         ${[['full', 'Complètes'], ['reduced', 'Réduites'], ['tap', 'Au toucher']].map(([v, l]) =>
@@ -640,6 +657,7 @@ function openSheet(kind) {
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
     $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
+    $('s-palette').onclick = (e) => { const b = e.target.closest('button'); if (b) { setPalette(b.dataset.v); openSheet('settings'); } };
     $('s-winks').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('wizbo-winks', b.dataset.v); } catch {} openSheet('settings'); };
     $('s-receipts').onclick = async () => {
       await updateMe({ read_receipts: me.read_receipts === false });

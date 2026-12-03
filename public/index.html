@@ -22,6 +22,8 @@
       var pref = 'light'; try { pref = localStorage.getItem('wizbo-theme') || 'light'; } catch (e) {}
       var dark = pref === 'dark' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      var pal = null; try { pal = localStorage.getItem('wizbo-palette'); } catch (e) {}
+      if (pal && pal !== 'wizbo') document.documentElement.dataset.palette = pal;
     })();
   </script>
 </head>
