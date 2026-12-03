@@ -280,3 +280,11 @@ revoke all on function public.wz_mark_delivered() from public, anon;
 revoke all on function public.wz_mark_read(uuid) from public, anon;
 grant execute on function public.wz_mark_delivered() to authenticated;
 grant execute on function public.wz_mark_read(uuid) to authenticated;
+-- Réglage « Accusés de lecture » (comme WhatsApp : désactivé, on n'envoie ni ne voit les « lu »).
+alter table public.wz_profiles add column if not exists read_receipts boolean not null default true;
+create or replace function public.wz_mark_read(other uuid) returns void
+language sql security definer set search_path = public as $$
+  update wz_messages set delivered_at = coalesce(delivered_at, now()),
+    read_at = case when (select read_receipts from wz_profiles where id = auth.uid()) then now() else read_at end
+  where recipient = auth.uid() and sender = other and (read_at is null or delivered_at is null);
+$$;

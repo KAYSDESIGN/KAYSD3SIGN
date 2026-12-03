@@ -608,11 +608,21 @@ function openSheet(kind) {
       <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
       <div class="sheet-section">Notifications</div>
       <div class="push-box"><p class="push-info" id="push-info"></p><button type="button" class="btn-primary slim hidden" id="push-btn">Activer les notifications</button></div>
+      <div class="sheet-section">Confidentialité</div>
+      <button type="button" class="toggle-row" id="s-receipts" role="switch" aria-checked="${me.read_receipts !== false}">
+        <span><b>Accusés de lecture</b><small>Tes amis voient quand tu as lu leurs messages (✓✓ bleu). Si tu désactives, tu ne verras pas non plus les leurs.</small></span>
+        <i class="switch"></i>
+      </button>
       <div class="sheet-section">Compte</div>
       <p class="account">${me.email ? `Connecté avec ${esc(me.email)}` : ''}</p>
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
     $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
+    $('s-receipts').onclick = async () => {
+      await updateMe({ read_receipts: me.read_receipts === false });
+      openSheet('settings');
+      for (const el of $('messages').querySelectorAll('.msg[data-id]')) setTick(el, { ...el._m, ...tickState.get(Number(el.dataset.id)) });
+    };
     $('push-btn').onclick = togglePush;
     refreshPushUI();
     body.onclick = null;
@@ -780,7 +790,7 @@ function appendMessage(m) {
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`;
   }
   if (mine && m.kind !== 'wizz') {
-    el.dataset.id = m.id;
+    el.dataset.id = m.id; el._m = m;
     el.querySelector('.who')?.insertAdjacentHTML('beforeend', `<img class="tick" alt="">`);
     setTick(el, { ...m, ...tickState.get(m.id) });
   }
@@ -794,7 +804,8 @@ function appendMessage(m) {
 const tickState = new Map(); // id -> { delivered_at, read_at } reçus avant l'affichage du message
 function setTick(el, m) {
   const img = el.querySelector('.tick'); if (!img) return;
-  const st = m.read_at ? 'read' : m.delivered_at ? 'delivered' : 'sent';
+  // Accusés de lecture désactivés : je ne vois pas non plus ceux des autres.
+  const st = m.read_at && me?.read_receipts !== false ? 'read' : (m.delivered_at || m.read_at) ? 'delivered' : 'sent';
   if (img.dataset.st === st) return;
   img.dataset.st = st;
   img.src = `icons/tick-${st}.png`;
