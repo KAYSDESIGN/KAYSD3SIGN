@@ -382,4 +382,99 @@ begin
   end if;
   insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'text', r);
   return new;
-end $fn$;
+end $fn$;-- ---------- Favoris (propres à chaque utilisateur) ----------
+create table if not exists wz_favorites (
+  owner uuid not null references wz_profiles(id) on delete cascade,
+  friend uuid not null references wz_profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, friend)
+);
+alter table wz_favorites enable row level security;
+drop policy if exists wz_favorites_own on wz_favorites;
+create policy wz_favorites_own on wz_favorites for all using (owner = auth.uid()) with check (owner = auth.uid() and wz_are_contacts(owner, friend));
+
+-- ---------- Blocage ----------
+create table if not exists wz_blocks (
+  blocker uuid not null references wz_profiles(id) on delete cascade,
+  blocked uuid not null references wz_profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+alter table wz_blocks enable row level security;
+drop policy if exists wz_blocks_read on wz_blocks;
+create policy wz_blocks_read on wz_blocks for select using (blocker = auth.uid());
+drop policy if exists wz_blocks_delete on wz_blocks;
+create policy wz_blocks_delete on wz_blocks for delete using (blocker = auth.uid());
+-- (l'ajout passe par wz_block(), qui retire aussi le contact)
+
+create or replace function wz_is_blocked(a uuid, b uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from wz_blocks where (blocker = a and blocked = b) or (blocker = b and blocked = a));
+$$;
+
+create or replace function wz_block(target uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or target = auth.uid() then raise exception 'invalid'; end if;
+  insert into wz_blocks (blocker, blocked) values (auth.uid(), target) on conflict do nothing;
+  delete from wz_contacts where (requester = auth.uid() and addressee = target) or (requester = target and addressee = auth.uid());
+  delete from wz_favorites where (owner = auth.uid() and friend = target) or (owner = target and friend = auth.uid());
+end $$;
+revoke all on function wz_block(uuid) from public, anon;
+grant execute on function wz_block(uuid) to authenticated;
+
+-- Suppression d'un contact : on retire aussi les favoris des deux côtés.
+create or replace function wz_contacts_cleanup() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from wz_favorites where (owner = old.requester and friend = old.addressee) or (owner = old.addressee and friend = old.requester);
+  return old;
+end $$;
+drop trigger if exists wz_contacts_cleanup on wz_contacts;
+create trigger wz_contacts_cleanup after delete on wz_contacts for each row execute function wz_contacts_cleanup();
+
+-- Plus de demande d'ami possible entre deux personnes dont l'une a bloqué l'autre.
+drop policy if exists wz_contacts_insert on wz_contacts;
+create policy wz_contacts_insert on wz_contacts for insert
+  with check (requester = auth.uid() and status = 'pending' and not wz_is_blocked(requester, addressee));
+
+-- Liste de mes contacts bloqués (pseudo inclus).
+create or replace function wz_my_blocks() returns table (id uuid, pseudo text, avatar text, blocked_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.pseudo, p.avatar, b.created_at from wz_blocks b join wz_profiles p on p.id = b.blocked
+  where b.blocker = auth.uid() order by b.created_at desc;
+$$;
+grant execute on function wz_my_blocks() to authenticated;
+
+-- ---------- Alerte de connexion d'un ami ----------
+alter table wz_profiles add column if not exists notify_online boolean not null default true;
+
+-- Dernière activité (battement toutes les minutes quand l'app est ouverte) ; table séparée pour ne pas
+-- déclencher de mises à jour de profil à chaque battement.
+create table if not exists wz_seen (
+  user_id uuid primary key references wz_profiles(id) on delete cascade,
+  seen_at timestamptz not null default now(),
+  alerted_at timestamptz
+);
+alter table wz_seen enable row level security;
+
+create or replace function wz_heartbeat() returns void language plpgsql security definer set search_path = public as $$
+declare prev timestamptz; last_alert timestamptz; me wz_profiles; f uuid;
+begin
+  if auth.uid() is null then return; end if;
+  select seen_at, alerted_at into prev, last_alert from wz_seen where user_id = auth.uid();
+  insert into wz_seen (user_id, seen_at) values (auth.uid(), now())
+    on conflict (user_id) do update set seen_at = now();
+  -- Nouvelle connexion = absent depuis 10 min ; une alerte au plus toutes les 30 min ; rien en mode « Hors ligne ».
+  if prev is not null and prev > now() - interval '10 minutes' then return; end if;
+  if last_alert is not null and last_alert > now() - interval '30 minutes' then return; end if;
+  select * into me from wz_profiles where id = auth.uid();
+  if me.status = 'offline' or me.is_bot then return; end if;
+  update wz_seen set alerted_at = now() where user_id = auth.uid();
+  for f in select case when c.requester = auth.uid() then c.addressee else c.requester end
+           from wz_contacts c where c.status = 'accepted' and (c.requester = auth.uid() or c.addressee = auth.uid()) loop
+    if exists (select 1 from wz_profiles where id = f and notify_online) then
+      perform wz_push(f, me.pseudo, 'vient de se connecter 🟢', 'online-' || auth.uid(), '?chat=' || auth.uid(), null, 'online', null);
+    end if;
+  end loop;
+end $$;
+revoke all on function wz_heartbeat() from public, anon;
+grant execute on function wz_heartbeat() to authenticated;

@@ -392,6 +392,7 @@ async function start(statusAtLogin) {
   sb.rpc('wz_mark_delivered').then(() => {});
   sb.rpc('wz_is_admin').then(({ data }) => { if (me) me.isAdmin = !!data; });
   await initPush();
+  beat();
   handleLink(location.href);
 }
 
@@ -508,6 +509,7 @@ function switchTab(t) {
 for (const b of document.querySelectorAll('.tb')) b.onclick = () => switchTab(b.dataset.tab);
 
 /* ---------- contacts ---------- */
+let favorites = new Set();
 async function loadContacts() {
   if (!me || DEMO) return;
   const { data: rows } = await sb.from('wz_contacts').select('*');
@@ -519,7 +521,10 @@ async function loadContacts() {
     profile: profs.find((p) => p.id === (r.requester === me.id ? r.addressee : r.requester)),
     status: r.status, requester: r.requester,
   })).filter((c) => c.profile);
+  const { data: favs } = await sb.from('wz_favorites').select('friend');
+  favorites = new Set((favs ?? []).map((f) => f.friend));
   renderContacts();
+  if (sheetKind === 'contact') openSheet('contact');
 }
 
 function contactRow(p, sub) {
@@ -550,8 +555,18 @@ function renderContacts() {
     e.querySelector('button').onclick = () => openSheet('notif');
     box.append(e);
   }
+  const favs = accepted.filter((p) => favorites.has(p.id));
+  if (favs.length) {
+    const sec = document.createElement('section');
+    sec.className = 'group glass'; sec.dataset.g = 'fav';
+    sec.innerHTML = `<div class="group-head"><span class="fav-star" aria-hidden="true">★</span>Favoris</div><div class="group-list"></div>`;
+    const ul = sec.querySelector('.group-list');
+    favs.sort((a, b) => GROUPS.findIndex((g) => g.match(liveStatus(a.id))) - GROUPS.findIndex((g) => g.match(liveStatus(b.id))))
+      .forEach((p) => ul.append(contactRow(p, `<span class="st-txt" data-s="${liveStatus(p.id)}">${STATUS_LABEL[liveStatus(p.id)]}</span>`)));
+    box.append(sec);
+  }
   for (const g of GROUPS) {
-    const list = accepted.filter((p) => g.match(liveStatus(p.id)));
+    const list = accepted.filter((p) => g.match(liveStatus(p.id)) && !favorites.has(p.id));
     if (!accepted.length || (!list.length && !DEMO)) continue;
     const sec = document.createElement('section');
     sec.className = 'group glass'; sec.dataset.g = g.key;
@@ -597,6 +612,8 @@ async function loadConversations() {
 
 /* ---------- feuilles du bas ---------- */
 let sheetKind = null;
+let contactId = null;
+function openContact(id) { contactId = id; closePanel(); openSheet('contact'); }
 function openSheet(kind) {
   sheetKind = kind;
   const body = $('sheet-body');
@@ -620,6 +637,52 @@ function openSheet(kind) {
       if (b.dataset.act === 'cancel') await sb.from('wz_contacts').delete().match({ requester: me.id, addressee: id });
       loadContacts();
     };
+  } else if (kind === 'contact') {
+    const p = profileOf(contactId);
+    if (!p || contacts.find((c) => c.profile.id === contactId)?.status !== 'accepted') { closeSheet(); return; }
+    const st = liveStatus(p.id), fav = favorites.has(p.id);
+    $('sheet-title').textContent = 'Profil';
+    body.innerHTML = `<div class="contact-card">${avatar(p, 78)}
+        <div class="cc-info"><h4>${render(p.pseudo)}</h4><span class="pill" data-s="${st === 'away' ? 'busy' : st}">${STATUS_LABEL[st]}</span>
+        ${p.personal_message ? `<p>${render(p.personal_message)}</p>` : ''}</div></div>
+      <button type="button" class="btn-ghost fav-btn" id="c-fav" aria-pressed="${fav}">${fav ? '★ Retirer des favoris' : '☆ Ajouter aux favoris'}</button>
+      <div class="sheet-section">Gérer ce contact</div>
+      <div id="c-zone">
+        <button type="button" class="btn-ghost danger" data-act="remove">Supprimer ce contact</button>
+        <button type="button" class="btn-ghost danger" data-act="block">Bloquer ${render(p.pseudo)}</button>
+      </div>`;
+    $('c-fav').onclick = async () => {
+      if (favorites.has(p.id)) { favorites.delete(p.id); await sb.from('wz_favorites').delete().match({ owner: me.id, friend: p.id }); }
+      else { favorites.add(p.id); const { error } = await sb.from('wz_favorites').insert({ owner: me.id, friend: p.id }); if (error) favorites.delete(p.id); }
+      renderContacts(); openSheet('contact');
+    };
+    $('c-zone').onclick = (e) => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const zone = $('c-zone'), name = render(p.pseudo);
+      if (b.dataset.act === 'cancel') return openSheet('contact');
+      if (b.dataset.act === 'remove' || b.dataset.act === 'block') {
+        const block = b.dataset.act === 'block';
+        zone.innerHTML = `<div class="confirm-box">
+          <b>${block ? `Bloquer ${name} ?` : `Supprimer ${name} de tes contacts ?`}</b>
+          <ul>${block
+            ? `<li>${name} est retiré(e) de tes contacts et de tes favoris.</li><li>Vous ne pourrez plus vous écrire, ni voir vos statuts de connexion.</li><li>${name} ne pourra plus t'envoyer de demande d'ami. Il ou elle n'est pas prévenu(e).</li><li>Tu pourras le ou la débloquer dans Paramètres.</li>`
+            : `<li>${name} est retiré(e) de ta liste d'amis et de tes favoris (et toi de la sienne).</li><li>Vous ne pourrez plus vous écrire ; l'historique de la conversation reste visible.</li><li>Vous pourrez de nouveau vous ajouter plus tard.</li>`}</ul>
+          <div class="confirm-btns"><button type="button" class="btn-ghost" data-act="cancel">Annuler</button>
+          <button type="button" class="btn-ghost danger solid" data-act="${block ? 'do-block' : 'do-remove'}">${block ? 'Bloquer' : 'Supprimer'}</button></div></div>`;
+        return;
+      }
+      (async () => {
+        b.disabled = true;
+        const { error } = b.dataset.act === 'do-block'
+          ? await sb.rpc('wz_block', { target: p.id })
+          : await sb.from('wz_contacts').delete().or(`and(requester.eq.${me.id},addressee.eq.${p.id}),and(requester.eq.${p.id},addressee.eq.${me.id})`);
+        if (error) { b.disabled = false; return toast('Wizbo', 'Action impossible pour le moment, réessaie.'); }
+        favorites.delete(p.id);
+        closeSheet(); if (openChat === p.id) closeChat();
+        toast('Wizbo', b.dataset.act === 'do-block' ? `<b>${name}</b> est bloqué(e).` : `<b>${name}</b> a été retiré(e) de tes contacts.`);
+        loadContacts();
+      })();
+    };
   } else if (kind === 'settings') {
     $('sheet-title').textContent = 'Paramètres';
     const pref = themePref();
@@ -640,6 +703,12 @@ function openSheet(kind) {
           `<button type="button" role="radio" data-v="${v}" aria-checked="${winkMode() === v}">${l}</button>`).join('')}
       </div>
       <p class="seg-hint">${{ full: 'Les Winks reçus se jouent en entier.', reduced: 'Version courte et calme, sans mouvements ni confettis.', tap: 'Aucune lecture automatique : touche un Wink pour le voir.' }[winkMode()]}</p>
+      <div class="sheet-section">Amis</div>
+      <button type="button" class="toggle-row" id="s-online" role="switch" aria-checked="${me.notify_online !== false}">
+        <span><b>Alerte de connexion</b><small>Préviens-moi quand un ami se connecte (au plus une fois toutes les 10 minutes par ami, et en notification si Wizbo est fermé).</small></span>
+        <i class="switch"></i>
+      </button>
+      <div class="blocked-box"><b>Contacts bloqués</b><div id="s-blocked"><small>Chargement…</small></div></div>
       <div class="sheet-section">Notifications</div>
       <div class="push-box"><p class="push-info" id="push-info"></p><button type="button" class="btn-primary slim hidden" id="push-btn">Activer les notifications</button></div>
       <div class="sheet-section">Confidentialité</div>
@@ -657,6 +726,21 @@ function openSheet(kind) {
       <button class="btn-ghost danger" id="s-logout" type="button">Se déconnecter</button>`;
     $('s-theme').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.v); openSheet('settings'); } };
     $('s-logout').onclick = logout;
+    $('s-online').onclick = async () => { await updateMe({ notify_online: me.notify_online === false }); openSheet('settings'); };
+    const showBlocked = async () => {
+      const { data } = await sb.rpc('wz_my_blocks');
+      const el = $('s-blocked'); if (!el) return;
+      el.innerHTML = data?.length ? data.map((x) => `<div class="req" data-id="${x.id}">${avatar({ id: x.id, pseudo: x.pseudo, avatar: x.avatar })}<div class="req-main">${render(x.pseudo)}<small>bloqué(e) le ${new Date(x.blocked_at).toLocaleDateString('fr-FR')}</small></div><button type="button" class="chip" data-act="unblock">Débloquer</button></div>`).join('')
+        : '<small>Aucun contact bloqué.</small>';
+      el.onclick = async (e) => {
+        const b = e.target.closest('[data-act=unblock]'); if (!b) return;
+        b.disabled = true;
+        await sb.from('wz_blocks').delete().match({ blocker: me.id, blocked: b.closest('.req').dataset.id });
+        toast('Wizbo', 'Contact débloqué. Tu peux lui renvoyer une demande d\'ami si tu le souhaites.');
+        showBlocked();
+      };
+    };
+    showBlocked();
     $('s-palette').onclick = (e) => { const b = e.target.closest('button'); if (b) { setPalette(b.dataset.v); openSheet('settings'); } };
     $('s-winks').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; try { localStorage.setItem('wizbo-winks', b.dataset.v); } catch {} openSheet('settings'); };
     $('s-receipts').onclick = async () => {
@@ -699,7 +783,7 @@ async function addFriend(e) {
   if (!p) return toast('Wizbo', `Aucun compte Wizbo pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
   if (contacts.find((c) => c.profile.id === p.id)) return toast('Wizbo', 'Ce contact est déjà dans ta liste.');
   const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: p.id });
-  if (error) return toast('Wizbo', esc(error.message));
+  if (error) return toast('Wizbo', 'Impossible d\'envoyer une demande à ce compte.');
   closeSheet();
   toast('Wizbo', `Demande envoyée à <b>${esc(email)}</b> !`);
   loadContacts();
@@ -723,7 +807,7 @@ async function connectRealtime() {
       for (const [id, metas] of Object.entries(state)) if (id !== me.id && metas[0]) online.set(id, metas[metas.length - 1].status);
       for (const [id] of online) {
         const p = profileOf(id);
-        if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady) {
+        if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady && shouldAlertOnline(id)) {
           sounds.login();
           toast('Wizbo', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
         }
@@ -761,6 +845,20 @@ async function connectRealtime() {
     .subscribe();
 }
 let presenceReady = false;
+// Alerte « vient de se connecter » : seulement si activée, et au plus une fois toutes les 10 min par ami
+// (évite les rafales quand la connexion d'un ami saute).
+const onlineAlerted = new Map();
+function shouldAlertOnline(id) {
+  if (me.notify_online === false) return false;
+  const last = onlineAlerted.get(id) ?? 0;
+  if (Date.now() - last < 10 * 60e3) return false;
+  onlineAlerted.set(id, Date.now());
+  return true;
+}
+// Battement d'activité (sert aux alertes de connexion envoyées en notification quand l'app de l'ami est fermée).
+function beat() { if (me && !DEMO && document.visibilityState === 'visible') sb.rpc('wz_heartbeat').then(() => {}); }
+setInterval(beat, 60e3);
+document.addEventListener('visibilitychange', beat);
 
 function onIncoming(m) {
   if (!me) return;
@@ -1127,6 +1225,8 @@ $('plus-btn').onclick = () => {
   $('plus-btn').classList.toggle('open', open);
   if (open) inputEl.blur();
 };
+// Toucher l'avatar ou le nom dans l'en-tête ouvre la fiche du contact.
+for (const id of ['chat-avatar', 'chat-pseudo', 'chat-psm']) $(id)?.addEventListener('click', () => openChat && openContact(openChat));
 // Un toucher sur la conversation (ou l'en-tête) ferme le panneau stickers / émojis.
 for (const id of ['messages', 'chat-head-zone']) {
   $(id)?.addEventListener('click', (e) => {

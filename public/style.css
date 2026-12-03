@@ -955,3 +955,32 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 :root[data-palette] .msg.photo, :root[data-palette] .wink-card { background: linear-gradient(180deg, rgba(255,255,255,var(--p-hi)), rgba(255,255,255,0) 50%), var(--p-bin); color: var(--p-bink); }
 :root[data-palette] .msg.photo.me, :root[data-palette] .msg.wink.me .wink-card { background: linear-gradient(180deg, rgba(255,255,255,var(--p-hi)), rgba(255,255,255,0) 50%), var(--p-bout); }
 :root[data-palette] .wink-card small { color: var(--muted); }
+
+/* ---------- Favoris, fiche contact, blocage ---------- */
+.group[data-g="fav"] { background: linear-gradient(180deg, rgba(255, 236, 170, 0.8), rgba(255, 244, 214, 0.5) 32px, rgba(255,255,255,0.3) 32px); }
+.group[data-g="fav"] .group-head { background: linear-gradient(90deg, rgba(255, 226, 140, 0.65), rgba(255, 240, 200, 0.25) 70%, transparent); }
+.fav-star { color: #f2a900; font-size: 14px; line-height: 1; text-shadow: 0 1px 0 #fff; }
+[data-theme="dark"] .group[data-g="fav"] { background: linear-gradient(180deg, rgba(230, 180, 50, 0.3), rgba(170, 130, 60, 0.12) 32px, rgba(255,255,255,0.05) 32px); }
+.st-txt { font-weight: 800; }
+.st-txt[data-s="online"] { color: var(--green-text); }
+.st-txt:is([data-s="busy"], [data-s="away"]) { color: var(--orange-text); }
+.st-txt[data-s="offline"] { color: var(--red-text); }
+#chat-avatar, #chat-pseudo, #chat-psm { cursor: pointer; }
+.contact-card { display: flex; align-items: center; gap: 16px; padding: 6px 2px 14px; }
+.contact-card .ava { flex: none; }
+.cc-info { min-width: 0; }
+.cc-info h4 { margin: 0 0 6px; font-size: 20px; font-weight: 900; overflow-wrap: anywhere; }
+.cc-info p { margin: 8px 0 0; color: var(--muted); font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.fav-btn[aria-pressed="true"] { color: #b07800; }
+[data-theme="dark"] .fav-btn[aria-pressed="true"] { color: #ffd36e; }
+#c-zone { display: grid; gap: 8px; }
+.confirm-box { border-radius: 20px; padding: 14px; background: var(--red-bg); color: var(--navy); }
+.confirm-box b { display: block; font-size: 16px; font-weight: 900; margin-bottom: 6px; }
+.confirm-box ul { margin: 0 0 12px; padding-left: 18px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.confirm-box li + li { margin-top: 3px; }
+.confirm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-ghost.danger.solid { background: #f0384e; color: #fff; border-color: transparent; }
+.blocked-box { margin-top: 10px; padding: 4px 2px; }
+.blocked-box > b { display: block; font-size: 15px; font-weight: 800; margin-bottom: 2px; }
+.blocked-box small { color: var(--muted); font-weight: 600; font-size: 13px; }
+
