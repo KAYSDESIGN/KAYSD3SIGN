@@ -356,7 +356,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
   background: radial-gradient(60% 80% at 30% 15%, rgba(255,255,255,0.9), transparent 70%), linear-gradient(120deg, #e4fbff, #a8e2ff);
   box-shadow: 0 4px 12px rgba(40, 150, 255, 0.35);
 }
-.send-btn img { width: 23px; height: 23px; margin: 1px 1px 0 0; }
+.send-btn img { width: 18px; height: 18px; margin: 1px 1px 0 0; }
 .send-btn:active img { transform: translate(2px, -2px); }
 [data-theme="dark"] .send-btn { box-shadow: 0 0 0 1px rgba(255,255,255,0.35), 0 4px 16px rgba(90, 190, 255, 0.45); }
 .emo-panel { margin: 0 12px 8px; border-radius: 22px; padding: 8px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
