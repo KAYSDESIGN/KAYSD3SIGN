@@ -367,6 +367,7 @@ async function start(statusAtLogin) {
   showApp();
   await loadContacts();
   await connectRealtime();
+  sb.rpc('wz_mark_delivered').then(() => {});
   await initPush();
   handleLink(location.href);
 }
@@ -680,6 +681,7 @@ async function connectRealtime() {
   // Changements en base : messages, contacts, profils
   dbChannel = sb.channel('wz-db')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wz_messages', filter: `recipient=eq.${me.id}` }, ({ new: m }) => onIncoming(m))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wz_messages', filter: `sender=eq.${me.id}` }, ({ new: m }) => updateTicks(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wz_contacts' }, (ev) => {
       if (!me) return;
       const r = ev.new?.requester ? ev.new : ev.old;
@@ -696,6 +698,7 @@ let presenceReady = false;
 
 function onIncoming(m) {
   if (!me) return;
+  markSeen(m.sender);
   const p = profileOf(m.sender);
   if (m.kind === 'wizz') { doShake(); sounds.wizz(); }
   else sounds.message();
@@ -747,6 +750,7 @@ async function openConversation(id) {
   $('messages').innerHTML = '';
   lastDay = null;
   (data ?? []).reverse().forEach(appendMessage);
+  markSeen(id);
   if (!data?.length) $('messages').innerHTML = `<div class="day">Dis bonjour 👋</div>`;
 }
 
@@ -775,11 +779,39 @@ function appendMessage(m) {
     el.className = 'msg' + (mine ? ' me' : '') + (onlyEmojis(m.body) ? ' jumbo' : '');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><span class="txt">${render(m.body)}</span>`;
   }
+  if (mine && m.kind !== 'wizz') {
+    el.dataset.id = m.id;
+    el.querySelector('.who')?.insertAdjacentHTML('beforeend', `<img class="tick" alt="">`);
+    setTick(el, { ...m, ...tickState.get(m.id) });
+  }
   // Les images changent la hauteur en chargeant : on reste en bas si on y était.
-  el.querySelector('img:not(.wz-ico)')?.addEventListener('load', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight; });
+  el.querySelector(':scope > img')?.addEventListener('load', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight; });
   box.append(el);
   box.scrollTop = box.scrollHeight;
 }
+
+/* ---------- accusés : envoyé ✓ / reçu ✓✓ / lu ✓✓ bleu ---------- */
+const tickState = new Map(); // id -> { delivered_at, read_at } reçus avant l'affichage du message
+function setTick(el, m) {
+  const img = el.querySelector('.tick'); if (!img) return;
+  const st = m.read_at ? 'read' : m.delivered_at ? 'delivered' : 'sent';
+  if (img.dataset.st === st) return;
+  img.dataset.st = st;
+  img.src = `icons/tick-${st}.png`;
+  img.alt = st === 'read' ? 'Lu' : st === 'delivered' ? 'Reçu' : 'Envoyé';
+}
+function updateTicks(m) {
+  tickState.set(m.id, { delivered_at: m.delivered_at, read_at: m.read_at });
+  const el = $('messages').querySelector(`.msg[data-id="${m.id}"]`);
+  if (el) setTick(el, m);
+}
+// Je reçois / je lis : on prévient l'expéditeur.
+function markSeen(from) {
+  if (!me || DEMO) return;
+  if (openChat === from && document.visibilityState === 'visible') sb.rpc('wz_mark_read', { other: from }).then(() => {});
+  else sb.rpc('wz_mark_delivered').then(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && openChat) markSeen(openChat); });
 
 /* ---------- photos dans les conversations (privées, liens temporaires) ---------- */
 const photoUrls = new Map();
@@ -898,7 +930,7 @@ $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
 // Un toucher sur la conversation (ou l'en-tête) ferme le panneau stickers / émojis.
 for (const id of ['messages', 'chat-head-zone']) {
   $(id)?.addEventListener('click', (e) => {
-    if (e.target.closest('.msg.photo img')) return; // ouvrir une photo reste possible
+    if (e.target.closest('.msg.photo > img')) return; // ouvrir une photo reste possible
     $('emo-panel').classList.add('hidden');
   });
 }

@@ -49,7 +49,7 @@ const rest = (path: string, init: RequestInit = {}) =>
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST' || req.headers.get('x-wz-secret') !== SECRET) return new Response('forbidden', { status: 403 });
-  const { user_id, title, body, tag, url, icon, kind } = await req.json();
+  const { user_id, title, body, tag, url, icon, kind, msg } = await req.json();
   // Les appareils où l'app est ouverte à l'écran (heartbeat récent) ont déjà l'alerte dans l'app.
   const since = new Date(Date.now() - 45_000).toISOString();
   const subs = await (await rest(`wz_push_subs?user_id=eq.${user_id}&or=(active_at.is.null,active_at.lt.${since})&select=endpoint,p256dh,auth`)).json();
@@ -65,5 +65,9 @@ Deno.serve(async (req) => {
       return r.status;
     } catch (e) { return String(e); }
   }));
+  // Accepté par le service push (Apple/Google) : le message compte comme « reçu ».
+  if (msg && results.some((r) => r === 201 || r === 200)) {
+    await rest(`wz_messages?id=eq.${Number(msg)}&delivered_at=is.null`, { method: 'PATCH', body: JSON.stringify({ delivered_at: new Date().toISOString() }) });
+  }
   return Response.json({ sent: results });
 });

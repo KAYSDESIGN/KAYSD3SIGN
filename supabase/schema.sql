@@ -146,6 +146,8 @@ declare
 begin
   if not exists (select 1 from wz_profiles where id = new.recipient and is_bot) then return new; end if;
   if exists (select 1 from wz_profiles where id = new.sender and is_bot) then return new; end if;
+  -- Léa lit tout de suite (pratique pour tester les accusés de lecture).
+  update wz_messages set delivered_at = now(), read_at = now() where id = new.id;
   if new.kind = 'wizz' then
     insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wizz', '');
     r := 'Hé ! Pas besoin de me secouer comme ça :D';
@@ -196,7 +198,7 @@ create policy wz_push_own on public.wz_push_subs for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Envoie une notif push à un utilisateur via la fonction Edge wz-push.
-create or replace function public.wz_push(target uuid, title text, body text, tag text, url text, icon text default null, kind text default null)
+create or replace function public.wz_push(target uuid, title text, body text, tag text, url text, icon text default null, kind text default null, msg bigint default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare s text;
 begin
@@ -204,10 +206,10 @@ begin
   select decrypted_secret into s from vault.decrypted_secrets where name = 'wz_push_secret';
   perform net.http_post(
     url := 'https://lsaztmwydeuvavtehihi.supabase.co/functions/v1/wz-push',
-    body := jsonb_build_object('user_id', target, 'title', title, 'body', body, 'tag', tag, 'url', url, 'icon', icon, 'kind', kind),
+    body := jsonb_build_object('user_id', target, 'title', title, 'body', body, 'tag', tag, 'url', url, 'icon', icon, 'kind', kind, 'msg', msg),
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-wz-secret', s));
 end $$;
-revoke all on function public.wz_push(uuid, text, text, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.wz_push(uuid, text, text, text, text, text, text, bigint) from public, anon, authenticated;
 
 create or replace function public.wz_push_on_message() returns trigger language plpgsql security definer set search_path = public as $$
 declare who text;
@@ -217,7 +219,7 @@ begin
     case new.kind when 'wizz' then 'vient de t''envoyer un Wizz !' when 'sticker' then 'a envoyé un sticker'
       when 'photo' then '📷 a envoyé une photo' else left(new.body, 140) end,
     'chat-' || new.sender, '?chat=' || new.sender,
-    case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind);
+    case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind, new.id);
   return new;
 end $$;
 drop trigger if exists wz_push_on_message on public.wz_messages;
@@ -259,3 +261,22 @@ create policy wz_photos_insert on storage.objects for insert to authenticated
 drop policy if exists wz_photos_delete on storage.objects;
 create policy wz_photos_delete on storage.objects for delete to authenticated
   using (bucket_id = 'wz-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+-- ---------- Accusés de réception : envoyé ✓ / reçu ✓✓ / lu ✓✓ bleu ----------
+alter table public.wz_messages add column if not exists delivered_at timestamptz;
+alter table public.wz_messages add column if not exists read_at timestamptz;
+
+-- Le destinataire signale que ses messages sont arrivés sur son appareil.
+create or replace function public.wz_mark_delivered() returns void
+language sql security definer set search_path = public as $$
+  update wz_messages set delivered_at = now() where recipient = auth.uid() and delivered_at is null;
+$$;
+-- Le destinataire a ouvert la conversation avec « other » : tout est lu.
+create or replace function public.wz_mark_read(other uuid) returns void
+language sql security definer set search_path = public as $$
+  update wz_messages set read_at = now(), delivered_at = coalesce(delivered_at, now())
+  where recipient = auth.uid() and sender = other and read_at is null;
+$$;
+revoke all on function public.wz_mark_delivered() from public, anon;
+revoke all on function public.wz_mark_read(uuid) from public, anon;
+grant execute on function public.wz_mark_delivered() to authenticated;
+grant execute on function public.wz_mark_read(uuid) to authenticated;
