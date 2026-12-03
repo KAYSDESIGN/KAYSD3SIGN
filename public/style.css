@@ -699,8 +699,8 @@ html, body { overscroll-behavior: none; }
 #plus-btn.open svg { transform: rotate(45deg); }
 .emo-tabs { align-items: center; }
 .emo-tabs button { padding: 5px 10px; }
-.tab-photo { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--navy) !important; }
-.tab-photo svg { width: 17px; height: 17px; }
+.tab-photo { display: inline-flex; align-items: center; gap: 3px; }
+.tab-photo svg { width: 15px; height: 15px; }
 #photo-btn.busy svg { animation: spin .8s linear infinite; }
 .emo-panel { width: min(300px, calc(100% - 24px)); }
 
