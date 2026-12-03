@@ -949,22 +949,12 @@ function fitChat() {
   // Seule la hauteur de la zone visible est fiable ; on ne déplace jamais le haut (sinon iOS décale tout).
   c.style.top = '0px'; c.style.height = vv && vv.height < window.innerHeight - 1 ? `${vv.height}px` : '';
   if (scrollY || document.scrollingElement?.scrollTop) window.scrollTo(0, 0);
-  const H = vv?.height, T = 0;
   if (atBottom) box.scrollTop = box.scrollHeight;
-  if (me?.isAdmin) showKbDebug(H, T);
 }
 const inputHasFocus = () => ['send-input', 'gif-q'].includes(document.activeElement?.id);
 window.visualViewport?.addEventListener('resize', fitChat);
 window.visualViewport?.addEventListener('scroll', fitChat);
 window.addEventListener('resize', fitChat);
-// Diagnostic temporaire (administrateur seulement) : mesures renvoyées par l'iPhone.
-const rr = el => { const r = el.getBoundingClientRect(); return `${Math.round(r.top)}→${Math.round(r.bottom)}`; };
-function showKbDebug(h, top) {
-  let d = $('kb-debug');
-  if (!d) { d = document.createElement('div'); d.id = 'kb-debug'; $('chat').append(d); }
-  const vv = window.visualViewport;
-  d.textContent = `vv ${Math.round(vv?.height ?? -1)} · top ${Math.round(vv?.offsetTop ?? -1)} · win ${innerHeight} · doc ${document.documentElement.clientHeight} · écran ${screen.height} · appliqué ${Math.round(h)}/${Math.round(top)} · focus ${inputHasFocus() ? 'oui' : 'non'} · scroll ${Math.round(scrollY)}/${document.scrollingElement?.scrollTop ?? '-'} · chat ${rr($('chat'))} · saisie ${rr($('send-form'))}`;
-}
 // iPhone : le clavier s'ouvre en animation ; on recale pendant ~1 s pour suivre la position finale.
 function followKeyboard() {
   const end = Date.now() + 1500;
