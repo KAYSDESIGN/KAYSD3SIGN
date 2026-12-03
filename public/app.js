@@ -45,7 +45,7 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } cat
 
 /* ---------- vibreur ---------- */
 // Android : API Vibration. iPhone (iOS 18+) : pas d'API, mais basculer un interrupteur natif
-// (<input type=checkbox switch>) produit un retour haptique, qu'on répète pour faire « bzzz ».
+// (<input type=checkbox switch>) produit un retour haptique, qu'on répète 3 fois.
 let hapticEl = null;
 function hapticTap() {
   if (!hapticEl) {
@@ -59,9 +59,9 @@ function hapticTap() {
   hapticEl.click();
   if (prev && prev !== document.activeElement) prev.focus({ preventScroll: true }); // garde le clavier ouvert
 }
-function buzz(ms = 900) {
+function buzz() {
   if (typeof navigator.vibrate === 'function') { navigator.vibrate([120, 50, 120, 50, 120, 50, 120, 50, 300]); return; }
-  for (let t = 0; t < ms; t += 55) setTimeout(hapticTap, t);
+  for (const t of [0, 170, 340]) setTimeout(hapticTap, t); // tac-tac-tac (même en silencieux)
 }
 function tone(notes) {
   try {
