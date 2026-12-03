@@ -10,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 const STATUS_LABEL = { online: 'En ligne', busy: 'Occupé', away: 'Absent', offline: 'Hors ligne' };
 const AVATARS = ['🦋', '🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🦄', '🐙', '🌸', '⚽', '🎸', '🎮', '🌈', '😎', '👽'];
 const EMOTICONS = { ':)': '😊', ':-)': '😊', ':D': '😃', ':-D': '😃', ';)': '😉', ';-)': '😉', ':(': '😞', ':-(': '😞', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', '(L)': '❤️', '(l)': '❤️', '(U)': '💔', '(K)': '💋', '(Y)': '👍', '(N)': '👎', ':@': '😠', "8)": '😎', ':$': '😳', ":'(": '😢', '(H)': '😎', '(F)': '🌹', '(*)': '⭐', '(8)': '🎵', '(^)': '🎂', '(G)': '🎁' };
+const STICKERS = ['01_joyeux', '02_rire', '03_amoureux', '04_clin_oeil', '05_surpris', '06_triste', '07_colere', '08_fatigue', '09_ravi_vert',
+  '10_bisou', '11_pensif', '12_gene', '13_malade', '14_emerveille', '15_taquin', '16_embarrasse', '17_endormi', '18_emu'];
 const EMO_PANEL = ['😊', '😃', '😉', '😛', '😮', '😞', '😢', '😠', '😳', '😎', '🥰', '😂', '🤔', '😴', '🙄', '😇', '❤️', '💔', '💋', '👍', '👎', '🌹', '⭐', '🎵', '🎂', '🎁', '☕', '🍕', '🎉', '🔥', '💤', '👋'];
 
 // Mode démo (?demo) : l'écran d'accueil rempli avec des contacts d'exemple, sans connexion.
@@ -531,7 +533,7 @@ async function loadConversations() {
   for (const [id, m] of last) {
     const p = profileOf(id); if (!p) continue;
     const prefix = m.sender === me.id ? 'Toi : ' : '';
-    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : render(m.body.slice(0, 80));
+    const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : render(m.body.slice(0, 80));
     const row = contactRow(p, prefix + txt);
     row.querySelector('.row-main').insertAdjacentHTML('afterend', `<span class="row-time">${fmtTime(m.created_at)}</span>`);
     box.append(row);
@@ -674,7 +676,8 @@ function onIncoming(m) {
     unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
     renderContacts();
     if (currentTab === 'convs') loadConversations();
-    const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">' : `dit : ${render(m.body.slice(0, 80))}`;
+    const txt = m.kind === 'wizz' ? 'vient de t\'envoyer un Wizz ! <img class="wz-ico" src="icons/wizz.png" alt="">'
+      : m.kind === 'sticker' ? 'a envoyé un sticker' : m.kind === 'photo' ? 'a envoyé une photo 📷' : `dit : ${render(m.body.slice(0, 80))}`;
     toast(p?.pseudo ?? 'Wizbo', `<b>${render(p?.pseudo ?? '')}</b> ${txt}`, () => openConversation(m.sender), p);
   }
 }
@@ -728,13 +731,66 @@ function appendMessage(m) {
   if (m.kind === 'wizz') {
     el.className = 'msg wizz';
     el.innerHTML = '<img class="wz-ico" src="icons/wizz.png" alt="">' + (mine ? `Tu as envoyé un Wizz ! (${fmtTime(m.created_at)})` : `${render(p?.pseudo ?? '')} t'a envoyé un Wizz ! (${fmtTime(m.created_at)})`);
+  } else if (m.kind === 'sticker') {
+    el.className = 'msg sticker' + (mine ? ' me' : '');
+    el.innerHTML = `<img src="stickers/${esc(m.body)}.webp" alt="Sticker"><span class="who">${fmtTime(m.created_at)}</span>`;
+  } else if (m.kind === 'photo') {
+    el.className = 'msg photo' + (mine ? ' me' : '');
+    el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span><img alt="Photo">`;
+    const img = el.querySelector('img');
+    photoUrl(m.body).then((u) => { if (u) img.src = u; else el.classList.add('broken'); });
+    img.onclick = () => img.src && openViewer(img.src);
   } else {
     el.className = 'msg' + (mine ? ' me' : '');
     el.innerHTML = `<span class="who">${render(p?.pseudo ?? '')} · ${fmtTime(m.created_at)}</span>${render(m.body)}`;
   }
+  // Les images changent la hauteur en chargeant : on reste en bas si on y était.
+  el.querySelector('img:not(.wz-ico)')?.addEventListener('load', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight; });
   box.append(el);
   box.scrollTop = box.scrollHeight;
 }
+
+/* ---------- photos dans les conversations (privées, liens temporaires) ---------- */
+const photoUrls = new Map();
+async function photoUrl(path) {
+  if (!photoUrls.has(path)) {
+    photoUrls.set(path, sb.storage.from('wz-photos').createSignedUrl(path, 3600)
+      .then(({ data }) => data?.signedUrl ?? null).catch(() => null));
+  }
+  return photoUrls.get(path);
+}
+async function chatPhoto(file, max = 1600) {
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); }); }
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('conversion impossible');
+  return blob;
+}
+$('photo-btn').onclick = () => $('chat-photo-input').click();
+$('chat-photo-input').onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = '';
+  const to = openChat;
+  if (!file || !to) return;
+  if (!file.type.startsWith('image/')) return toast('Wizbo', 'Choisis une image (photo ou capture).');
+  $('photo-btn').classList.add('busy');
+  try {
+    const path = `${me.id}/${to}/${Date.now()}.jpg`;
+    const { error } = await sb.storage.from('wz-photos').upload(path, await chatPhoto(file), { contentType: 'image/jpeg' });
+    if (error) throw error;
+    await send('photo', path);
+  } catch {
+    toast('Wizbo', 'La photo n\'a pas pu être envoyée. Réessaie.');
+  }
+  $('photo-btn').classList.remove('busy');
+};
+function openViewer(src) { const v = $('viewer'); v.querySelector('img').src = src; v.classList.remove('hidden'); }
+$('viewer').onclick = () => $('viewer').classList.add('hidden');
 
 function closeChat() {
   openChat = null; $('chat').classList.add('hidden'); $('emo-panel').classList.add('hidden');
@@ -769,10 +825,22 @@ $('wizz-btn').onclick = () => {
   lastWizz = Date.now();
   doShake(); sounds.wizz(); send('wizz');
 };
-$('emo-panel').innerHTML = EMO_PANEL.map((e) => `<button type="button">${e}</button>`).join('');
-$('emo-panel').onclick = (e) => {
+$('emo-grid').innerHTML = EMO_PANEL.map((e) => `<button type="button">${e}</button>`).join('');
+$('emo-grid').onclick = (e) => {
   if (e.target.tagName !== 'BUTTON') return;
   const t = $('send-input'); t.value += e.target.textContent; t.focus();
+};
+$('stk-grid').innerHTML = STICKERS.map((s) => `<button type="button" data-s="${s}"><img src="stickers/${s}.webp" alt="" loading="lazy"></button>`).join('');
+$('stk-grid').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('emo-panel').classList.add('hidden');
+  send('sticker', b.dataset.s);
+};
+document.querySelector('.emo-tabs').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const x of document.querySelectorAll('.emo-tabs button')) x.setAttribute('aria-pressed', x === b);
+  $('stk-grid').classList.toggle('hidden', b.dataset.t !== 'stk');
+  $('emo-grid').classList.toggle('hidden', b.dataset.t !== 'emo');
 };
 $('emo-btn').onclick = () => $('emo-panel').classList.toggle('hidden');
 

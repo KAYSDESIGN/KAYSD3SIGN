@@ -52,6 +52,7 @@
   <!-- Icônes -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.6 8.5 2.6 8.5H3.4S6 15 6 8.5"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="4"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.5 5l1.3-2h4.4l1.3 2"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M8.2 14.2s1.4 2.2 3.8 2.2 3.8-2.2 3.8-2.2"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2.5h-.44a1.8 1.8 0 0 0-1.8 1.8v.16a1.8 1.8 0 0 1-.9 1.56l-.39.22a1.8 1.8 0 0 1-1.8 0l-.13-.07a1.8 1.8 0 0 0-2.46.66l-.22.38a1.8 1.8 0 0 0 .66 2.46l.13.09a1.8 1.8 0 0 1 .9 1.55v.46a1.8 1.8 0 0 1-.9 1.57l-.13.08a1.8 1.8 0 0 0-.66 2.46l.22.38a1.8 1.8 0 0 0 2.46.66l.13-.07a1.8 1.8 0 0 1 1.8 0l.39.22a1.8 1.8 0 0 1 .9 1.56v.16a1.8 1.8 0 0 0 1.8 1.8h.44a1.8 1.8 0 0 0 1.8-1.8v-.16a1.8 1.8 0 0 1 .9-1.56l.39-.22a1.8 1.8 0 0 1 1.8 0l.13.07a1.8 1.8 0 0 0 2.46-.66l.22-.39a1.8 1.8 0 0 0-.66-2.46l-.13-.07a1.8 1.8 0 0 1-.9-1.57v-.45a1.8 1.8 0 0 1 .9-1.57l.13-.08a1.8 1.8 0 0 0 .66-2.46l-.22-.38a1.8 1.8 0 0 0-2.46-.66l-.13.07a1.8 1.8 0 0 1-1.8 0l-.39-.22a1.8 1.8 0 0 1-.9-1.56v-.16a1.8 1.8 0 0 0-1.8-1.8z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-people" viewBox="0 0 24 24"><circle cx="16.8" cy="8.6" r="2.9" fill="currentColor" stroke="none"/><path d="M16.4 13.2c3.1 0 5.6 2.2 5.6 5.4v1.6h-4.6v-.9c0-2.4-.9-4.5-2.6-5.8.5-.2 1-.3 1.6-.3z" fill="currentColor" stroke="none"/><circle cx="9" cy="7.7" r="3.8" fill="currentColor" stroke="none"/><path d="M2 20.2c0-3.9 3.1-6.7 7-6.7s7 2.8 7 6.7v.6H2z" fill="currentColor" stroke="none"/></symbol>
@@ -186,16 +187,26 @@
     </header>
     <div id="messages" class="messages"></div>
     <div id="typing" class="typing"></div>
-    <div id="emo-panel" class="emo-panel glass hidden"></div>
+    <div id="emo-panel" class="emo-panel glass hidden">
+      <div class="emo-tabs" role="tablist">
+        <button type="button" data-t="stk" aria-pressed="true">Stickers</button>
+        <button type="button" data-t="emo" aria-pressed="false">Émojis</button>
+      </div>
+      <div id="stk-grid" class="stk-grid"></div>
+      <div id="emo-grid" class="emo-grid hidden"></div>
+    </div>
     <form id="send-form" class="composer glass">
       <button type="button" id="emo-btn" class="orb small" aria-label="Émoticônes"><svg><use href="#i-smile"/></svg></button>
-      <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz"><img class="wz-ico" src="icons/wizz.png" alt="">Wizz</button>
+      <button type="button" id="wizz-btn" class="wizz" title="Envoyer un Wizz"><img class="wz-ico" src="icons/wizz.png" alt=""><span class="wz-txt">Wizz</span></button>
+      <button type="button" id="photo-btn" class="orb small" aria-label="Envoyer une photo"><svg><use href="#i-photo"/></svg></button>
       <textarea id="send-input" rows="1" maxlength="2000" placeholder="Message…"></textarea>
       <button class="send-btn" type="submit" aria-label="Envoyer"><img src="icons/send.png" alt=""></button>
     </form>
   </section>
 
   <input type="file" id="photo-input" accept="image/*" hidden>
+  <input type="file" id="chat-photo-input" accept="image/*" hidden>
+  <div id="viewer" class="viewer hidden" role="dialog" aria-label="Photo"><img alt=""><button type="button" class="orb small" aria-label="Fermer"><svg><use href="#i-close"/></svg></button></div>
   <div id="toasts" class="toasts"></div>
 
   <script type="module" src="app.js"></script>

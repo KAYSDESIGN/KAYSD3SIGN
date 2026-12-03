@@ -149,6 +149,12 @@ begin
   if new.kind = 'wizz' then
     insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'wizz', '');
     r := 'Hé ! Pas besoin de me secouer comme ça :D';
+  elsif new.kind = 'sticker' then
+    insert into wz_messages (sender, recipient, kind, body) values (new.recipient, new.sender, 'sticker',
+      (array['01_joyeux','02_rire','03_amoureux','04_clin_oeil','09_ravi_vert','10_bisou','14_emerveille','15_taquin'])[1 + floor(random() * 8)::int]);
+    return new;
+  elsif new.kind = 'photo' then
+    r := (array['Trop belle ta photo ! <3', 'Waouh :O', 'Haha j''adore :D', 'Super photo (y)'])[1 + floor(random() * 4)::int];
   elsif t ~ '(salut|bonjour|coucou|hello|slt|yo\M|hey|bonsoir)' then
     r := 'Coucou ! :) Contente de te voir sur Wizbo !';
   elsif t ~ '(ça va|ca va|cv|comment tu vas)' then
@@ -208,7 +214,8 @@ declare who text;
 begin
   select pseudo into who from wz_profiles where id = new.sender;
   perform wz_push(new.recipient, who,
-    case when new.kind = 'wizz' then 'vient de t''envoyer un Wizz !' else left(new.body, 140) end,
+    case new.kind when 'wizz' then 'vient de t''envoyer un Wizz !' when 'sticker' then 'a envoyé un sticker'
+      when 'photo' then '📷 a envoyé une photo' else left(new.body, 140) end,
     'chat-' || new.sender, '?chat=' || new.sender,
     case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind);
   return new;
@@ -228,3 +235,27 @@ end $$;
 drop trigger if exists wz_push_on_request on public.wz_contacts;
 create trigger wz_push_on_request after insert on public.wz_contacts
   for each row execute function public.wz_push_on_request();
+-- ---------- Stickers et photos ----------
+alter table public.wz_messages drop constraint if exists wz_messages_kind_check;
+alter table public.wz_messages add constraint wz_messages_kind_check check (kind in ('text','wizz','sticker','photo'));
+alter table public.wz_messages drop constraint if exists wz_messages_media_check;
+alter table public.wz_messages add constraint wz_messages_media_check check (
+  (kind <> 'sticker' or body ~ '^[0-9]{2}_[a-z_]{1,30}$') and
+  (kind <> 'photo' or body ~ ('^' || sender::text || '/' || recipient::text || '/[0-9]{10,16}\.jpg$')));
+
+-- Photos privées : seuls l'expéditeur et le destinataire peuvent les voir.
+-- Chemin : <expéditeur>/<destinataire>/<horodatage>.jpg
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('wz-photos', 'wz-photos', false, 5242880, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists wz_photos_read on storage.objects;
+create policy wz_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'wz-photos' and auth.uid()::text in ((storage.foldername(name))[1], (storage.foldername(name))[2]));
+drop policy if exists wz_photos_insert on storage.objects;
+create policy wz_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'wz-photos' and (storage.foldername(name))[1] = auth.uid()::text
+    and public.wz_are_contacts(auth.uid(), ((storage.foldername(name))[2])::uuid));
+drop policy if exists wz_photos_delete on storage.objects;
+create policy wz_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'wz-photos' and (storage.foldername(name))[1] = auth.uid()::text);
