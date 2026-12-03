@@ -569,8 +569,8 @@ function openSheet(kind) {
     const pref = themePref();
     body.innerHTML = `<div class="sheet-section">Apparence</div>
       <div class="seg" id="s-theme" role="radiogroup" aria-label="Thème">
-        ${[['light', '☀️', 'Jour'], ['dark', '🌙', 'Nuit'], ['auto', '🌗', 'Auto']].map(([v, i, l]) =>
-          `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><span>${i}</span>${l}</button>`).join('')}
+        ${[['light', 'sun', 'Jour'], ['dark', 'moon', 'Nuit'], ['auto', 'auto', 'Auto']].map(([v, i, l]) =>
+          `<button type="button" role="radio" data-v="${v}" aria-checked="${pref === v}"><img src="icons/theme-${i}.png" alt="">${l}</button>`).join('')}
       </div>
       <p class="seg-hint">${pref === 'auto' ? 'Suit le réglage jour/nuit de ton téléphone.' : '&nbsp;'}</p>
       <div class="sheet-section">Notifications</div>
