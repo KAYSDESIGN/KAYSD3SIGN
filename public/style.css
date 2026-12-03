@@ -359,14 +359,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 .send-btn img { width: 18px; height: 18px; margin: 1px 1px 0 0; }
 .send-btn:active img { transform: translate(2px, -2px); }
 [data-theme="dark"] .send-btn { box-shadow: 0 0 0 1px rgba(255,255,255,0.35), 0 4px 16px rgba(90, 190, 255, 0.45); }
-.emo-panel { margin: 0 12px 8px; border-radius: 22px; padding: 8px; overflow: hidden; touch-action: pan-y; }
+.emo-panel { width: min(280px, calc(100% - 24px)); margin: 0 auto 8px 12px; border-radius: 22px; padding: 8px; overflow: hidden; touch-action: pan-y; }
 .emo-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
 .emo-tabs button { border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: 13px; cursor: pointer; background: none; color: var(--muted); }
 .emo-tabs button[aria-pressed="true"] { color: #124a6e; background: linear-gradient(100deg, #a9f7b4, #6ee4fb); }
-.emo-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
-.emo-grid button { border: 0; background: none; font-size: 24px; cursor: pointer; border-radius: 10px; padding: 4px 0; }
-.stk-grid { display: grid; grid-template-columns: repeat(3, 86px); justify-content: center; gap: 6px 10px; max-height: 230px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.stk-grid button { border: 0; background: none; cursor: pointer; border-radius: 16px; padding: 6px; aspect-ratio: 1; min-width: 0; width: 100%; touch-action: pan-y; }
+.emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; max-height: 200px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.emo-grid button { border: 0; background: none; font-size: 34px; line-height: 1; cursor: pointer; border-radius: 14px; padding: 8px 0; }
+.stk-grid { display: grid; grid-template-columns: repeat(3, 80px); justify-content: center; gap: 0 2px; max-height: 200px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.stk-grid button { border: 0; background: none; cursor: pointer; border-radius: 16px; padding: 2px; aspect-ratio: 1; min-width: 0; width: 100%; touch-action: pan-y; }
 .stk-grid button:active { background: rgba(255,255,255,0.4); transform: scale(.92); }
 .stk-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
@@ -654,3 +654,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 html, body { overscroll-behavior: none; }
 .chat { overflow: hidden; overscroll-behavior: none; touch-action: pan-y; }
 .messages { overflow-x: hidden; overscroll-behavior-y: contain; touch-action: pan-y; }
+
+/* Clavier ouvert : la conversation suit la zone visible (voir fitChat) */
+.chat { bottom: auto; height: 100dvh; }
+.chat.kb-open .chat-head { margin-top: 8px; }
+.chat.kb-open .composer { margin-bottom: 8px; }

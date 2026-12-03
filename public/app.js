@@ -705,6 +705,7 @@ async function openConversation(id) {
   if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour discuter avec tes amis.');
   openChat = id; unread.delete(id); renderContacts();
   $('chat').classList.remove('hidden');
+  fitChat();
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
   renderChatHead();
   if (!isMobile()) $('send-input').focus();
@@ -797,6 +798,20 @@ function closeChat() {
   if (currentTab === 'convs') loadConversations();
 }
 $('chat-back').onclick = closeChat;
+
+// Clavier ouvert (iPhone) : la conversation prend exactement la zone visible,
+// pour que l'en-tête (nom de l'ami) reste affiché au-dessus.
+function fitChat() {
+  const vv = window.visualViewport, c = $('chat');
+  if (!vv) return;
+  const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  c.style.height = `${vv.height}px`;
+  c.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+  c.classList.toggle('kb-open', vv.height < window.innerHeight - 120);
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+window.visualViewport?.addEventListener('resize', fitChat);
+window.visualViewport?.addEventListener('scroll', fitChat);
 
 async function send(kind, body = '') {
   const to = openChat; if (!to) return;
