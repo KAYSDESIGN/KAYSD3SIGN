@@ -607,8 +607,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(80, 200, 230
 [data-theme="dark"] .seg { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.14); box-shadow: none; }
 [data-theme="dark"] .msg { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.14); box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
 [data-theme="dark"] .msg.me { background: linear-gradient(120deg, rgba(60, 190, 140, 0.45), rgba(40, 150, 210, 0.45)); }
-[data-theme="dark"] .msg.wizz, [data-theme="dark"] .wizz { color: #7cc4ff; }
-[data-theme="dark"] .wizz { background: radial-gradient(60% 80% at 30% 15%, rgba(255,255,255,0.18), transparent 70%), linear-gradient(100deg, rgba(60, 150, 255, 0.4), rgba(40, 110, 230, 0.5)); box-shadow: 0 4px 12px rgba(20, 90, 255, 0.3); }
+[data-theme="dark"] .msg.wizz { color: #7cc4ff; }
+[data-theme="dark"] .wizz { color: #0b4fd6; background: radial-gradient(60% 80% at 30% 15%, rgba(255,255,255,0.9), transparent 70%), linear-gradient(100deg, #e4fbff, #a8e2ff); box-shadow: 0 0 0 1px rgba(255,255,255,0.35), 0 4px 16px rgba(90, 190, 255, 0.45); }
 [data-theme="dark"] .day { background: rgba(255,255,255,0.08); }
 [data-theme="dark"] .toast { background: linear-gradient(150deg, rgba(40, 46, 100, 0.95), rgba(30, 28, 80, 0.95)); }
 [data-theme="dark"] #splash {
