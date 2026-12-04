@@ -478,3 +478,99 @@ begin
 end $$;
 revoke all on function wz_heartbeat() from public, anon;
 grant execute on function wz_heartbeat() to authenticated;
+-- ---------- Discussions cachées ----------
+-- Liste privée : seul le propriétaire la voit ; l'ami concerné n'en sait rien.
+create table if not exists wz_hidden (
+  owner uuid not null references wz_profiles(id) on delete cascade,
+  friend uuid not null references wz_profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, friend)
+);
+alter table wz_hidden enable row level security;
+drop policy if exists wz_hidden_own on wz_hidden;
+create policy wz_hidden_own on wz_hidden for all using (owner = auth.uid()) with check (owner = auth.uid());
+
+-- Code secret : haché (bcrypt), jamais lisible par l'app ; 5 erreurs = blocage 5 min.
+create table if not exists wz_hidden_code (
+  owner uuid primary key references wz_profiles(id) on delete cascade,
+  hash text not null,
+  fails int not null default 0,
+  locked_until timestamptz
+);
+alter table wz_hidden_code enable row level security; -- aucune politique : accès uniquement via les fonctions ci-dessous
+
+create or replace function wz_hidden_has_code() returns boolean language sql security definer set search_path = public stable as $$
+  select exists (select 1 from wz_hidden_code where owner = auth.uid());
+$$;
+
+-- Renvoie 'ok', 'bad', ou 'locked:<secondes>'
+create or replace function wz_hidden_check(code text) returns text language plpgsql security definer set search_path = public, extensions as $$
+declare r wz_hidden_code;
+begin
+  select * into r from wz_hidden_code where owner = auth.uid();
+  if r is null then return 'bad'; end if;
+  if r.locked_until is not null and r.locked_until > now() then
+    return 'locked:' || ceil(extract(epoch from r.locked_until - now()))::int;
+  end if;
+  if r.hash = crypt(code, r.hash) then
+    update wz_hidden_code set fails = 0, locked_until = null where owner = auth.uid();
+    return 'ok';
+  end if;
+  update wz_hidden_code set fails = case when r.fails + 1 >= 5 then 0 else r.fails + 1 end,
+    locked_until = case when r.fails + 1 >= 5 then now() + interval '5 minutes' end where owner = auth.uid();
+  return case when r.fails + 1 >= 5 then 'locked:300' else 'bad' end;
+end $$;
+
+-- Créer le code (première fois), le changer (avec l'ancien), ou le réinitialiser juste après avoir retapé son mot de passe.
+create or replace function wz_hidden_set_code(code text, old text default null) returns text language plpgsql security definer set search_path = public, extensions as $$
+declare r wz_hidden_code; fresh boolean;
+begin
+  if auth.uid() is null or code !~ '^[0-9]{4}$' then return 'invalid'; end if;
+  select * into r from wz_hidden_code where owner = auth.uid();
+  fresh := coalesce((auth.jwt() -> 'amr' -> 0 ->> 'timestamp')::bigint, 0) > extract(epoch from now()) - 300;
+  if r is not null and not fresh then
+    if old is null or wz_hidden_check(old) <> 'ok' then return 'bad'; end if;
+  end if;
+  insert into wz_hidden_code (owner, hash) values (auth.uid(), crypt(code, gen_salt('bf')))
+    on conflict (owner) do update set hash = excluded.hash, fails = 0, locked_until = null;
+  return 'ok';
+end $$;
+revoke all on function wz_hidden_check(text), wz_hidden_set_code(text, text), wz_hidden_has_code() from anon;
+
+-- Aucune notification (hors de l'app) pour une discussion cachée.
+create or replace function wz_push_on_message() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  if exists (select 1 from wz_hidden where owner = new.recipient and friend = new.sender) then return new; end if;
+  select pseudo into who from wz_profiles where id = new.sender;
+  perform wz_push(new.recipient, who,
+    case new.kind when 'wizz' then 'vient de t''envoyer un Wizz !' when 'sticker' then 'a envoyé un sticker'
+      when 'photo' then '📷 a envoyé une photo' when 'gif' then 'a envoyé un GIF' when 'wink' then '✨ t''a envoyé un Wink'
+      else left(new.body, 140) end,
+    'chat-' || new.sender, '?chat=' || new.sender,
+    case when new.kind = 'wizz' then 'icons/wizz.png' end, new.kind, new.id);
+  return new;
+end $$;
+
+create or replace function wz_heartbeat() returns void language plpgsql security definer set search_path = public as $$
+declare prev timestamptz; last_alert timestamptz; me wz_profiles; f uuid;
+begin
+  if auth.uid() is null then return; end if;
+  select seen_at, alerted_at into prev, last_alert from wz_seen where user_id = auth.uid();
+  insert into wz_seen (user_id, seen_at) values (auth.uid(), now())
+    on conflict (user_id) do update set seen_at = now();
+  -- Nouvelle connexion = absent depuis 10 min ; une alerte au plus toutes les 30 min ; rien en mode « Hors ligne ».
+  if prev is not null and prev > now() - interval '10 minutes' then return; end if;
+  if last_alert is not null and last_alert > now() - interval '30 minutes' then return; end if;
+  select * into me from wz_profiles where id = auth.uid();
+  if me.status = 'offline' or me.is_bot then return; end if;
+  update wz_seen set alerted_at = now() where user_id = auth.uid();
+  for f in select case when c.requester = auth.uid() then c.addressee else c.requester end
+           from wz_contacts c where c.status = 'accepted' and (c.requester = auth.uid() or c.addressee = auth.uid()) loop
+    -- pas d'alerte de connexion venant d'une discussion cachée
+    if exists (select 1 from wz_profiles where id = f and notify_online)
+       and not exists (select 1 from wz_hidden where owner = f and friend = auth.uid()) then
+      perform wz_push(f, me.pseudo, 'vient de se connecter 🟢', 'online-' || auth.uid(), '?chat=' || auth.uid(), null, 'online', null);
+    end if;
+  end loop;
+end $$;

@@ -264,7 +264,7 @@ async function togglePush() {
 function handleLink(href) {
   if (!me || DEMO) return;
   const q = new URL(href, location.href).searchParams;
-  if (q.get('chat')) openConversation(q.get('chat'));
+  if (q.get('chat') && !(hidden.has(q.get('chat')) && !hiddenOpen)) openConversation(q.get('chat'));
   else if (q.has('notif')) openSheet('notif');
   if (q.has('chat') || q.has('notif')) history.replaceState(null, '', location.pathname);
 }
@@ -406,7 +406,7 @@ function showApp() {
 async function stop() {
   for (const ch of [presenceChannel, inboxChannel, dbChannel, ...outChannels.values()]) if (ch) await sb.removeChannel(ch);
   presenceChannel = inboxChannel = dbChannel = null; outChannels.clear(); online.clear(); unread.clear();
-  me = null; contacts = []; openChat = null;
+  me = null; contacts = []; openChat = null; hidden = new Set(); hiddenOpen = false;
 }
 
 /* ---------- mon profil ---------- */
@@ -511,6 +511,8 @@ for (const b of document.querySelectorAll('.tb')) b.onclick = () => switchTab(b.
 
 /* ---------- contacts ---------- */
 let favorites = new Set();
+let hidden = new Set();      // discussions cachées (liste privée)
+let hiddenOpen = false;      // déverrouillées par le code secret, jusqu'à la prochaine sortie de l'app
 async function loadContacts() {
   if (!me || DEMO) return;
   const { data: rows } = await sb.from('wz_contacts').select('*');
@@ -522,8 +524,9 @@ async function loadContacts() {
     profile: profs.find((p) => p.id === (r.requester === me.id ? r.addressee : r.requester)),
     status: r.status, requester: r.requester,
   })).filter((c) => c.profile);
-  const { data: favs } = await sb.from('wz_favorites').select('friend');
+  const [{ data: favs }, { data: hid }] = await Promise.all([sb.from('wz_favorites').select('friend'), sb.from('wz_hidden').select('friend')]);
   favorites = new Set((favs ?? []).map((f) => f.friend));
+  hidden = new Set((hid ?? []).map((h) => h.friend));
   renderContacts();
   if (sheetKind === 'contact') openSheet('contact');
 }
@@ -548,7 +551,7 @@ function renderContacts() {
   if (!me) return;
   const box = $('groups');
   box.innerHTML = '';
-  const accepted = contacts.filter((c) => c.status === 'accepted').map((c) => c.profile);
+  const accepted = contacts.filter((c) => c.status === 'accepted' && !hidden.has(c.profile.id)).map((c) => c.profile);
   if (!accepted.length) {
     const e = document.createElement('div');
     e.className = 'empty-card glass';
@@ -582,7 +585,7 @@ function renderContacts() {
 function updateBadges() {
   if (!me) return;
   const requests = contacts.filter((c) => c.status === 'pending' && c.requester !== me.id).length;
-  const totalUnread = [...unread.values()].reduce((a, b) => a + b, 0);
+  const totalUnread = [...unread].reduce((a, [id, n]) => a + (hidden.has(id) ? 0 : n), 0);
   $('notif-badge').textContent = requests;
   $('notif-badge').classList.toggle('hidden', !requests);
   $('conv-badge').classList.toggle('hidden', !totalUnread);
@@ -601,7 +604,7 @@ async function loadConversations() {
   for (const m of data ?? []) { const other = m.sender === me.id ? m.recipient : m.sender; if (!last.has(other)) last.set(other, m); }
   box.innerHTML = '';
   for (const [id, m] of last) {
-    const p = profileOf(id); if (!p) continue;
+    const p = profileOf(id); if (!p || hidden.has(id)) continue;
     const prefix = m.sender === me.id ? 'Toi : ' : '';
     const txt = m.kind === 'wizz' ? '<img class="wz-ico" src="icons/wizz.png" alt="">Wizz !' : m.kind === 'sticker' ? '🙂 Sticker' : m.kind === 'photo' ? '📷 Photo' : m.kind === 'gif' ? '🎞️ GIF' : m.kind === 'wink' ? `✨ Wink ${esc(winkById(m.body)?.label ?? '')}` : render(m.body.slice(0, 80));
     const row = contactRow(p, prefix + txt);
@@ -609,6 +612,110 @@ async function loadConversations() {
     box.append(row);
   }
   if (!box.children.length) box.innerHTML = '<div class="empty-line">Aucune conversation pour l\'instant. Touche un ami pour lui écrire !</div>';
+}
+
+/* ---------- discussions cachées ---------- */
+// Accès secret : appui long (≈1 s) sur le logo Wizbo en haut, puis code à 4 chiffres.
+let hideAfterCode = null, codeStep = null, codeFirst = '';
+async function hideChat(id) {
+  const { error } = await sb.from('wz_hidden').insert({ owner: me.id, friend: id });
+  if (error && !/duplicate/.test(error.message)) return toast('Wizbo', 'Action impossible pour le moment, réessaie.');
+  hidden.add(id); unread.delete(id);
+  closeSheet(); if (openChat === id) closeChat();
+  renderContacts(); if (currentTab === 'convs') loadConversations();
+  toast('Wizbo', 'Discussion cachée. Appui long sur le logo Wizbo pour la retrouver.');
+}
+function lockHidden() {
+  if (!hiddenOpen) return;
+  hiddenOpen = false;
+  if (sheetKind === 'hidden') closeSheet();
+  if (hidden.has(openChat)) closeChat();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lockHidden(); });
+{
+  const brand = document.querySelector('#app .brand');
+  let t = null;
+  const cancel = () => clearTimeout(t);
+  brand.addEventListener('pointerdown', () => { cancel(); t = setTimeout(() => { if (me && !DEMO) { hapticTap(); hideAfterCode = null; openSheet('hidden'); } }, 900); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) brand.addEventListener(ev, cancel);
+  brand.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+async function hiddenSheet(body) {
+  $('sheet-title').textContent = 'Discussions cachées';
+  if (hiddenOpen) {
+    const list = [...hidden].map(profileOf).filter(Boolean);
+    body.innerHTML = `<div class="sheet-section">Visibles seulement ici</div><div class="group-list" id="h-list"></div>
+      ${list.length ? '' : '<div class="empty-line" style="padding-left:0">Aucune discussion cachée. Pour en cacher une : ouvre la conversation, touche le nom de ton ami, puis « Cacher la discussion ».</div>'}
+      <button type="button" class="link small" id="h-change">Changer le code secret</button>`;
+    for (const p of list) {
+      const row = contactRow(p);
+      row.onclick = () => { openChat = p.id; closeSheet(); openConversation(p.id); };
+      $('h-list').append(row);
+    }
+    $('h-change').onclick = () => { codeStep = 'old'; renderCode(body); };
+    body.onclick = null;
+    return;
+  }
+  const { data: hasCode } = await sb.rpc('wz_hidden_has_code');
+  if (sheetKind !== 'hidden') return;
+  codeStep = hasCode ? 'unlock' : 'new';
+  renderCode(body);
+}
+let oldCode = '';
+function renderCode(body, err = '') {
+  const txt = {
+    unlock: 'Entre ton code secret.',
+    new: hideAfterCode ? 'Choisis un code secret à 4 chiffres. Il te servira à ouvrir tes discussions cachées.' : 'Tu n\'as pas encore de discussion cachée. Choisis un code secret à 4 chiffres.',
+    confirm: 'Retape le code pour confirmer.',
+    old: 'Entre ton code actuel.',
+    password: 'Code oublié ? Confirme avec le mot de passe de ton compte Wizbo pour en choisir un nouveau.',
+  }[codeStep];
+  const pw = codeStep === 'password';
+  body.innerHTML = `<div class="hid-pad">
+      <img class="hid-ico" src="emojis/63_cadenas.webp" alt="">
+      <p class="hid-hint">${txt}</p>
+      <form id="h-form">${pw
+        ? '<input type="password" id="h-code" autocomplete="current-password" placeholder="Mot de passe" required>'
+        : '<input type="password" id="h-code" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Code secret">'}
+        <p class="error" id="h-err" role="alert">${err}</p>
+        <button type="submit" class="btn-primary">${pw ? 'Confirmer' : 'Valider'}</button></form>
+      ${codeStep === 'unlock' ? '<button type="button" class="link small" id="h-forgot">Code oublié ?</button>' : ''}
+    </div>`;
+  const input = $('h-code');
+  setTimeout(() => input.focus(), 50);
+  if (!pw) input.oninput = () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); if (input.value.length === 4) $('h-form').requestSubmit(); };
+  if ($('h-forgot')) $('h-forgot').onclick = () => { codeStep = 'password'; renderCode(body); };
+  $('h-form').onsubmit = (e) => { e.preventDefault(); submitCode(body, input.value); };
+}
+async function submitCode(body, v) {
+  const btn = body.querySelector('#h-form button'); if (btn.disabled) return; btn.disabled = true;
+  const again = (err) => renderCode(body, err);
+  if (codeStep === 'password') {
+    const { error } = await sb.auth.signInWithPassword({ email: me.email, password: v });
+    if (error) return again('Mot de passe incorrect.');
+    codeStep = 'new'; oldCode = ''; return again();
+  }
+  if (!/^\d{4}$/.test(v)) return again('Le code doit contenir 4 chiffres.');
+  if (codeStep === 'unlock' || codeStep === 'old') {
+    const { data } = await sb.rpc('wz_hidden_check', { code: v });
+    if (data === 'ok') {
+      if (codeStep === 'old') { oldCode = v; codeStep = 'new'; return again(); }
+      hiddenOpen = true; return openSheet('hidden');
+    }
+    if (String(data).startsWith('locked')) return again(`Trop d'essais. Réessaie dans ${Math.ceil(+String(data).split(':')[1] / 60)} min.`);
+    return again('Code incorrect.');
+  }
+  if (codeStep === 'new') { codeFirst = v; codeStep = 'confirm'; return again(); }
+  if (codeStep === 'confirm') {
+    if (v !== codeFirst) { codeStep = 'new'; return again('Les deux codes ne correspondent pas, recommence.'); }
+    const { data } = await sb.rpc('wz_hidden_set_code', { code: v, old: oldCode || null });
+    oldCode = '';
+    if (data !== 'ok') { codeStep = 'unlock'; return again('Impossible d\'enregistrer ce code, réessaie.'); }
+    hiddenOpen = true;
+    if (hideAfterCode) { const id = hideAfterCode; hideAfterCode = null; hiddenOpen = false; return hideChat(id); }
+    toast('Wizbo', 'Code secret enregistré.');
+    return openSheet('hidden');
+  }
 }
 
 /* ---------- feuilles du bas ---------- */
@@ -638,6 +745,8 @@ function openSheet(kind) {
       if (b.dataset.act === 'cancel') await sb.from('wz_contacts').delete().match({ requester: me.id, addressee: id });
       loadContacts();
     };
+  } else if (kind === 'hidden') {
+    hiddenSheet(body);
   } else if (kind === 'contact') {
     const p = profileOf(contactId);
     if (!p || contacts.find((c) => c.profile.id === contactId)?.status !== 'accepted') { closeSheet(); return; }
@@ -649,6 +758,7 @@ function openSheet(kind) {
       <button type="button" class="btn-ghost fav-btn" id="c-fav" aria-pressed="${fav}">${fav ? '★ Retirer des favoris' : '☆ Ajouter aux favoris'}</button>
       <div class="sheet-section">Gérer ce contact</div>
       <div id="c-zone">
+        <button type="button" class="btn-ghost" data-act="${hidden.has(p.id) ? 'unhide' : 'hide'}">${hidden.has(p.id) ? 'Ne plus cacher la discussion' : 'Cacher la discussion'}</button>
         <button type="button" class="btn-ghost danger" data-act="remove">Supprimer ce contact</button>
         <button type="button" class="btn-ghost danger" data-act="block">Bloquer ${render(p.pseudo)}</button>
       </div>`;
@@ -662,6 +772,31 @@ function openSheet(kind) {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const zone = $('c-zone'), name = render(p.pseudo);
       if (b.dataset.act === 'cancel') return openSheet('contact');
+      if (b.dataset.act === 'hide') {
+        zone.innerHTML = `<div class="confirm-box calm">
+          <b>Cacher la discussion avec ${name} ?</b>
+          <ul><li>Elle disparaît de ta liste d'amis, de tes favoris et de tes conversations.</li>
+          <li>Plus aucune notification pour cette discussion : ni dans l'app (son, bannière, Wizz, badge), ni sur ton téléphone. Les alertes de connexion de ${name} sont aussi coupées.</li>
+          <li>Pour la retrouver : <b>appui long sur le logo Wizbo</b> en haut, puis ton code secret.</li>
+          <li>${name} n'est pas prévenu(e) et peut toujours t'écrire.</li></ul>
+          <div class="confirm-btns"><button type="button" class="btn-ghost" data-act="cancel">Annuler</button>
+          <button type="button" class="btn-primary" data-act="do-hide">Cacher</button></div></div>`;
+        return;
+      }
+      if (b.dataset.act === 'unhide' || b.dataset.act === 'do-hide') {
+        (async () => {
+          b.disabled = true;
+          if (b.dataset.act === 'unhide') {
+            await sb.from('wz_hidden').delete().match({ owner: me.id, friend: p.id });
+            hidden.delete(p.id); renderContacts(); openSheet('contact');
+            return toast('Wizbo', `La discussion avec <b>${name}</b> est de nouveau visible.`);
+          }
+          const { data: hasCode } = await sb.rpc('wz_hidden_has_code');
+          if (!hasCode) { hideAfterCode = p.id; return openSheet('hidden'); } // on choisit d'abord le code
+          await hideChat(p.id);
+        })();
+        return;
+      }
       if (b.dataset.act === 'remove' || b.dataset.act === 'block') {
         const block = b.dataset.act === 'block';
         zone.innerHTML = `<div class="confirm-box">
@@ -770,7 +905,11 @@ function openSheet(kind) {
     body.onclick = null;
   }
 }
-function closeSheet() { sheetKind = null; $('sheet').classList.add('hidden'); }
+function closeSheet() {
+  // Quitter la liste cachée la reverrouille (sauf si on vient d'y ouvrir une discussion).
+  if (sheetKind === 'hidden' && !hidden.has(openChat)) hiddenOpen = false;
+  sheetKind = null; $('sheet').classList.add('hidden');
+}
 $('sheet').onclick = (e) => { if (e.target.closest('[data-close]')) closeSheet(); };
 $('btn-notif').onclick = () => openSheet('notif');
 $('btn-settings').onclick = () => openSheet('settings');
@@ -809,7 +948,7 @@ async function connectRealtime() {
       for (const [id, metas] of Object.entries(state)) if (id !== me.id && metas[0]) online.set(id, metas[metas.length - 1].status);
       for (const [id] of online) {
         const p = profileOf(id);
-        if (!before.has(id) && p && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady && shouldAlertOnline(id)) {
+        if (!before.has(id) && p && !hidden.has(id) && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady && shouldAlertOnline(id)) {
           sounds.login();
           toast('Wizbo', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
         }
@@ -865,6 +1004,11 @@ document.addEventListener('visibilitychange', beat);
 function onIncoming(m) {
   if (!me) return;
   markSeen(m.sender);
+  if (hidden.has(m.sender) && openChat !== m.sender) { // discussion cachée : ni son, ni Wizz, ni bannière, ni badge visible
+    unread.set(m.sender, (unread.get(m.sender) ?? 0) + 1);
+    if (sheetKind === 'hidden' && hiddenOpen) openSheet('hidden');
+    return;
+  }
   const p = profileOf(m.sender);
   if (m.kind === 'wizz') { doShake(); sounds.wizz(); }
   else sounds.message();
@@ -1143,7 +1287,9 @@ $('viewer').onclick = () => $('viewer').classList.add('hidden');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('viewer').classList.add('hidden'); });
 
 function closeChat() {
-  openChat = null; $('chat').classList.add('hidden'); closePanel();
+  const wasHidden = hidden.has(openChat);
+  openChat = null;
+  if (wasHidden && hiddenOpen) setTimeout(() => openSheet('hidden')); $('chat').classList.add('hidden'); closePanel();
   document.documentElement.classList.remove('chat-open');
   if (currentTab === 'convs') loadConversations();
 }
