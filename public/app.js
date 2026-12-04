@@ -616,14 +616,18 @@ async function loadConversations() {
 
 /* ---------- discussions cachées ---------- */
 // Accès secret : appui long (≈1 s) sur le logo Wizbo en haut, puis code à 4 chiffres.
-let hideAfterCode = null, codeStep = null, codeFirst = '';
+let codeStep = null, codeFirst = '', hiddenPick = false;
 async function hideChat(id) {
   const { error } = await sb.from('wz_hidden').insert({ owner: me.id, friend: id });
   if (error && !/duplicate/.test(error.message)) return toast('Wizbo', 'Action impossible pour le moment, réessaie.');
   hidden.add(id); unread.delete(id);
-  closeSheet(); if (openChat === id) closeChat();
   renderContacts(); if (currentTab === 'convs') loadConversations();
-  toast('Wizbo', 'Discussion cachée. Appui long sur le logo Wizbo pour la retrouver.');
+  hiddenPick = false; openSheet('hidden');
+}
+async function unhideChat(id) {
+  await sb.from('wz_hidden').delete().match({ owner: me.id, friend: id });
+  hidden.delete(id); renderContacts(); if (currentTab === 'convs') loadConversations();
+  openSheet('hidden');
 }
 function lockHidden() {
   if (!hiddenOpen) return;
@@ -636,24 +640,40 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const brand = document.querySelector('#app .brand');
   let t = null;
   const cancel = () => clearTimeout(t);
-  brand.addEventListener('pointerdown', () => { cancel(); t = setTimeout(() => { if (me && !DEMO) { hapticTap(); hideAfterCode = null; openSheet('hidden'); } }, 900); });
+  brand.addEventListener('pointerdown', () => { cancel(); t = setTimeout(() => { if (me && !DEMO) { hapticTap(); hiddenPick = false; openSheet('hidden'); } }, 900); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) brand.addEventListener(ev, cancel);
   brand.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 async function hiddenSheet(body) {
   $('sheet-title').textContent = 'Discussions cachées';
+  body.onclick = null;
+  if (hiddenOpen && hiddenPick) {
+    const list = contacts.filter((c) => c.status === 'accepted' && !hidden.has(c.profile.id)).map((c) => c.profile);
+    body.innerHTML = `<div class="sheet-section">Choisis la discussion à cacher</div><div class="group-list" id="h-list"></div>
+      ${list.length ? '' : '<div class="empty-line" style="padding-left:0">Aucun ami à cacher.</div>'}
+      <button type="button" class="btn-ghost" id="h-back" style="margin-top:12px">Retour</button>`;
+    for (const p of list) { const row = contactRow(p); row.onclick = () => hideChat(p.id); $('h-list').append(row); }
+    $('h-back').onclick = () => { hiddenPick = false; openSheet('hidden'); };
+    return;
+  }
   if (hiddenOpen) {
     const list = [...hidden].map(profileOf).filter(Boolean);
     body.innerHTML = `<div class="sheet-section">Visibles seulement ici</div><div class="group-list" id="h-list"></div>
-      ${list.length ? '' : '<div class="empty-line" style="padding-left:0">Aucune discussion cachée. Pour en cacher une : ouvre la conversation, touche le nom de ton ami, puis « Cacher la discussion ».</div>'}
+      ${list.length ? '' : '<div class="empty-line" style="padding-left:0">Aucune discussion cachée pour l\'instant.</div>'}
+      <button type="button" class="btn-primary" id="h-add" style="margin-top:12px">Cacher une discussion</button>
+      <p class="hid-hint" style="margin:12px 0 0;font-size:13px">Une discussion cachée n'apparaît plus nulle part et ne t'envoie aucune notification. Ton ami n'en sait rien.</p>
       <button type="button" class="link small" id="h-change">Changer le code secret</button>`;
     for (const p of list) {
       const row = contactRow(p);
       row.onclick = () => { openChat = p.id; closeSheet(); openConversation(p.id); };
+      const un = document.createElement('span');
+      un.className = 'chip'; un.textContent = 'Ne plus cacher'; un.setAttribute('role', 'button');
+      un.onclick = (e) => { e.stopPropagation(); unhideChat(p.id); };
+      row.querySelector('.chev').replaceWith(un);
       $('h-list').append(row);
     }
+    $('h-add').onclick = () => { hiddenPick = true; openSheet('hidden'); };
     $('h-change').onclick = () => { codeStep = 'old'; renderCode(body); };
-    body.onclick = null;
     return;
   }
   const { data: hasCode } = await sb.rpc('wz_hidden_has_code');
@@ -665,7 +685,7 @@ let oldCode = '';
 function renderCode(body, err = '') {
   const txt = {
     unlock: 'Entre ton code secret.',
-    new: hideAfterCode ? 'Choisis un code secret à 4 chiffres. Il te servira à ouvrir tes discussions cachées.' : 'Tu n\'as pas encore de discussion cachée. Choisis un code secret à 4 chiffres.',
+    new: 'Choisis un code secret à 4 chiffres. Il te servira à ouvrir tes discussions cachées.',
     confirm: 'Retape le code pour confirmer.',
     old: 'Entre ton code actuel.',
     password: 'Code oublié ? Confirme avec le mot de passe de ton compte Wizbo pour en choisir un nouveau.',
@@ -712,7 +732,6 @@ async function submitCode(body, v) {
     oldCode = '';
     if (data !== 'ok') { codeStep = 'unlock'; return again('Impossible d\'enregistrer ce code, réessaie.'); }
     hiddenOpen = true;
-    if (hideAfterCode) { const id = hideAfterCode; hideAfterCode = null; hiddenOpen = false; return hideChat(id); }
     toast('Wizbo', 'Code secret enregistré.');
     return openSheet('hidden');
   }
@@ -758,7 +777,6 @@ function openSheet(kind) {
       <button type="button" class="btn-ghost fav-btn" id="c-fav" aria-pressed="${fav}">${fav ? '★ Retirer des favoris' : '☆ Ajouter aux favoris'}</button>
       <div class="sheet-section">Gérer ce contact</div>
       <div id="c-zone">
-        <button type="button" class="btn-ghost" data-act="${hidden.has(p.id) ? 'unhide' : 'hide'}">${hidden.has(p.id) ? 'Ne plus cacher la discussion' : 'Cacher la discussion'}</button>
         <button type="button" class="btn-ghost danger" data-act="remove">Supprimer ce contact</button>
         <button type="button" class="btn-ghost danger" data-act="block">Bloquer ${render(p.pseudo)}</button>
       </div>`;
@@ -772,31 +790,6 @@ function openSheet(kind) {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const zone = $('c-zone'), name = render(p.pseudo);
       if (b.dataset.act === 'cancel') return openSheet('contact');
-      if (b.dataset.act === 'hide') {
-        zone.innerHTML = `<div class="confirm-box calm">
-          <b>Cacher la discussion avec ${name} ?</b>
-          <ul><li>Elle disparaît de ta liste d'amis, de tes favoris et de tes conversations.</li>
-          <li>Plus aucune notification pour cette discussion : ni dans l'app (son, bannière, Wizz, badge), ni sur ton téléphone. Les alertes de connexion de ${name} sont aussi coupées.</li>
-          <li>Pour la retrouver : <b>appui long sur le logo Wizbo</b> en haut, puis ton code secret.</li>
-          <li>${name} n'est pas prévenu(e) et peut toujours t'écrire.</li></ul>
-          <div class="confirm-btns"><button type="button" class="btn-ghost" data-act="cancel">Annuler</button>
-          <button type="button" class="btn-primary" data-act="do-hide">Cacher</button></div></div>`;
-        return;
-      }
-      if (b.dataset.act === 'unhide' || b.dataset.act === 'do-hide') {
-        (async () => {
-          b.disabled = true;
-          if (b.dataset.act === 'unhide') {
-            await sb.from('wz_hidden').delete().match({ owner: me.id, friend: p.id });
-            hidden.delete(p.id); renderContacts(); openSheet('contact');
-            return toast('Wizbo', `La discussion avec <b>${name}</b> est de nouveau visible.`);
-          }
-          const { data: hasCode } = await sb.rpc('wz_hidden_has_code');
-          if (!hasCode) { hideAfterCode = p.id; return openSheet('hidden'); } // on choisit d'abord le code
-          await hideChat(p.id);
-        })();
-        return;
-      }
       if (b.dataset.act === 'remove' || b.dataset.act === 'block') {
         const block = b.dataset.act === 'block';
         zone.innerHTML = `<div class="confirm-box">

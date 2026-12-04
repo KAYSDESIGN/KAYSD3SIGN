@@ -1002,8 +1002,6 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 /* ---------- discussions cachées ---------- */
 #app .brand { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 #app .brand img { -webkit-user-drag: none; pointer-events: none; }
-.confirm-box.calm { background: var(--glass-strong); }
-[data-theme="dark"] .confirm-box.calm { background: rgba(255,255,255,0.08); }
 .hid-pad { text-align: center; padding: 6px 4px 4px; }
 .hid-ico { width: 64px; height: 64px; display: block; margin: 4px auto 8px; }
 .hid-hint { margin: 0 0 14px; font-weight: 700; color: var(--muted); line-height: 1.4; }
