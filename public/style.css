@@ -222,12 +222,12 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   display: grid; place-items: center; color: var(--navy-2); border-radius: 24px; margin: 0 2px;
 }
 .tb-ico {
-  display: block; width: 31px; height: 31px; background: currentColor;
+  display: block; width: 28px; height: 28px; background: #fff;
   -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
   transition: transform .2s;
 }
-.tb[data-tab="convs"] .tb-ico { width: 30px; height: 30px; }
-.tb[data-tab="profile"] .tb-ico { width: 27px; height: 27px; }
+.tb[data-tab="convs"] .tb-ico { width: 27px; height: 27px; }
+.tb[data-tab="profile"] .tb-ico { width: 24px; height: 24px; }
 .tb:active .tb-ico { transform: scale(.9); }
 .tb.active {
   color: #1b4f8a;
@@ -1008,3 +1008,5 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 .code-input { text-align: center; font-size: 28px; font-weight: 900; letter-spacing: 14px; padding-left: 28px; max-width: 200px; margin: 0 auto 10px; display: block; }
 #h-list .row { width: 100%; }
 .confirm-box li b { display: inline; font-size: inherit; margin: 0; }
+/* Icônes de la barre d'onglets en blanc : ombre douce pour rester lisibles sur le verre clair */
+:root:not([data-theme="dark"]) .tb:not(.active) { filter: drop-shadow(0 1px 2px rgba(30, 45, 106, 0.4)) drop-shadow(0 0 0.5px rgba(30, 45, 106, 0.5)); }
