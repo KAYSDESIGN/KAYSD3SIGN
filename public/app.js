@@ -749,13 +749,17 @@ function openSheet(kind) {
     $('sheet-title').textContent = 'Notifications';
     const incoming = contacts.filter((c) => c.status === 'pending' && c.requester !== me.id);
     const outgoing = contacts.filter((c) => c.status === 'pending' && c.requester === me.id);
+    // garder la saisie et les résultats de recherche quand la feuille se redessine
+    const keep = $('add-form') && { v: $('add-form').who.value, r: $('add-results').innerHTML, c: $('add-results').onclick, f: document.activeElement === $('add-form').who };
     body.innerHTML = `
       <div class="sheet-section">Ajouter un ami</div>
-      <form class="row-form" id="add-form"><input type="email" name="email" required autocapitalize="off" placeholder="Son adresse e-mail"><button class="chip ok" type="submit">Ajouter</button></form>
+      <form class="row-form" id="add-form"><input type="text" name="who" required autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Pseudo ou e-mail"><button class="chip ok" type="submit">Ajouter</button></form>
+      <div id="add-results"></div>
       <div class="sheet-section">Demandes reçues</div>
       ${incoming.length ? incoming.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${render(c.profile.pseudo)}<small>${esc(c.profile.email)}</small></div><button class="chip ok" data-act="accept">Accepter</button><button class="chip" data-act="refuse">Refuser</button></div>`).join('') : '<div class="empty-line" style="padding-left:0">Aucune nouvelle demande.</div>'}
       ${outgoing.length ? `<div class="sheet-section">En attente</div>${outgoing.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${esc(c.profile.email)}<small>n'a pas encore accepté</small></div><button class="chip" data-act="cancel">Annuler</button></div>`).join('')}` : ''}`;
     $('add-form').onsubmit = addFriend;
+    if (keep) { $('add-form').who.value = keep.v; $('add-results').innerHTML = keep.r; $('add-results').onclick = keep.c; if (keep.f) $('add-form').who.focus(); }
     body.onclick = async (e) => {
       const b = e.target.closest('[data-act]'); if (!b || DEMO) return;
       const id = b.closest('.req').dataset.id;
@@ -908,19 +912,48 @@ $('btn-notif').onclick = () => openSheet('notif');
 $('btn-settings').onclick = () => openSheet('settings');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
+async function sendRequest(id, label) {
+  if (id === me.id) return toast('Wizbo', 'Tu ne peux pas t\'ajouter toi-même 😉');
+  const c = contacts.find((x) => x.profile.id === id);
+  if (c) return toast('Wizbo', c.status === 'accepted' ? 'Ce contact est déjà dans ta liste.' : 'Une demande est déjà en attente avec ce contact.');
+  const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: id });
+  if (error) return toast('Wizbo', 'Impossible d\'envoyer une demande à ce compte.');
+  closeSheet();
+  toast('Wizbo', `Demande envoyée à <b>${label}</b> !`);
+  loadContacts();
+}
 async function addFriend(e) {
   e.preventDefault();
   if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour ajouter des amis.');
-  const email = e.target.email.value.trim().toLowerCase();
-  if (email === me.email) return toast('Wizbo', 'Tu ne peux pas t\'ajouter toi-même 😉');
-  const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
-  if (!p) return toast('Wizbo', `Aucun compte Wizbo pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
-  if (contacts.find((c) => c.profile.id === p.id)) return toast('Wizbo', 'Ce contact est déjà dans ta liste.');
-  const { error } = await sb.from('wz_contacts').insert({ requester: me.id, addressee: p.id });
-  if (error) return toast('Wizbo', 'Impossible d\'envoyer une demande à ce compte.');
-  closeSheet();
-  toast('Wizbo', `Demande envoyée à <b>${esc(email)}</b> !`);
-  loadContacts();
+  const who = e.target.who.value.trim();
+  const box = $('add-results');
+  box.innerHTML = '';
+  if (who.includes('@')) { // par e-mail, comme avant
+    const email = who.toLowerCase();
+    if (email === me.email) return toast('Wizbo', 'Tu ne peux pas t\'ajouter toi-même 😉');
+    const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
+    if (!p) return toast('Wizbo', `Aucun compte Wizbo pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
+    return sendRequest(p.id, esc(email));
+  }
+  // par pseudo : on affiche les comptes trouvés, on choisit le bon
+  if (who.length < 2) { box.innerHTML = '<div class="empty-line" style="padding-left:0">Tape au moins 2 caractères du pseudo.</div>'; return; }
+  box.innerHTML = '<div class="empty-line" style="padding-left:0">Recherche…</div>';
+  const { data, error } = await sb.rpc('wz_find_by_pseudo', { q: who });
+  if (error) { box.innerHTML = '<div class="empty-line" style="padding-left:0">Recherche impossible pour le moment, réessaie.</div>'; return; }
+  if (!data?.length) { box.innerHTML = `<div class="empty-line" style="padding-left:0">Aucun compte avec le pseudo « ${esc(who)} ». Vérifie l'orthographe ou essaie son e-mail.</div>`; return; }
+  box.innerHTML = data.map((p) => {
+    const c = contacts.find((x) => x.profile.id === p.id);
+    const act = !c ? '<button class="chip ok" data-add>Ajouter</button>'
+      : `<span class="chip" aria-disabled="true">${c.status === 'accepted' ? 'Déjà ami' : 'En attente'}</span>`;
+    return `<div class="req" data-id="${p.id}">${avatar(p)}<div class="req-main">${render(p.pseudo)}${p.personal_message ? `<small>${render(p.personal_message)}</small>` : ''}</div>${act}</div>`;
+  }).join('');
+  box.onclick = (ev) => {
+    const btn = ev.target.closest('[data-add]'); if (!btn) return;
+    ev.stopPropagation();
+    const row = btn.closest('.req'), p = data.find((x) => x.id === row.dataset.id);
+    btn.disabled = true;
+    sendRequest(p.id, render(p.pseudo));
+  };
 }
 
 /* ---------- temps réel ---------- */

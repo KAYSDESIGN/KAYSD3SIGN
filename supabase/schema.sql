@@ -577,3 +577,21 @@ end $$;
 
 -- Plus d'amie test ajoutée automatiquement aux nouveaux comptes (réactiver : enable trigger)
 alter table wz_profiles disable trigger wz_add_bot_friend;
+-- ---------- Ajout d'ami par pseudo ----------
+-- Recherche (insensible à la casse) : correspondances exactes d'abord, 8 résultats max.
+-- Exclut moi-même, les bots et les comptes bloqués dans un sens ou dans l'autre ; ne renvoie jamais l'e-mail.
+create or replace function wz_find_by_pseudo(q text)
+returns table (id uuid, pseudo text, avatar text, personal_message text)
+language sql security definer set search_path = public stable as $$
+  with t as (select lower(trim(q)) as s,
+                    replace(replace(replace(lower(trim(q)), '\', '\\'), '%', '\%'), '_', '\_') as e)
+  select p.id, p.pseudo, p.avatar, p.personal_message
+  from wz_profiles p, t
+  where auth.uid() is not null and length(t.s) >= 2
+    and p.id <> auth.uid() and not coalesce(p.is_bot, false)
+    and not wz_is_blocked(auth.uid(), p.id) and not wz_is_blocked(p.id, auth.uid())
+    and lower(p.pseudo) like '%' || t.e || '%'
+  order by (lower(p.pseudo) = t.s) desc, (lower(p.pseudo) like t.e || '%') desc, length(p.pseudo), p.pseudo
+  limit 8;
+$$;
+revoke all on function wz_find_by_pseudo(text) from anon;
