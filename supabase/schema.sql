@@ -595,3 +595,23 @@ language sql security definer set search_path = public stable as $$
   limit 8;
 $$;
 revoke all on function wz_find_by_pseudo(text) from anon;
+-- ---------- Confidentialité des e-mails ----------
+-- L'e-mail ne vit plus que dans auth.users (privé). La fiche publique wz_profiles ne le contient plus :
+-- la colonne reste (pour les anciennes versions de l'app) mais est toujours vidée.
+alter table wz_profiles alter column email drop not null;
+create or replace function wz_profiles_strip_email() returns trigger language plpgsql as $$
+begin new.email := null; return new; end $$;
+drop trigger if exists wz_profiles_strip_email on wz_profiles;
+create trigger wz_profiles_strip_email before insert or update on wz_profiles for each row execute function wz_profiles_strip_email();
+update wz_profiles set email = null where email is not null;
+
+-- Ajout par e-mail : renvoie seulement l'id et le pseudo du compte qui a exactement cet e-mail.
+create or replace function wz_find_by_email(e text)
+returns table (id uuid, pseudo text)
+language sql security definer set search_path = public, auth stable as $$
+  select p.id, p.pseudo from auth.users u join wz_profiles p on p.id = u.id
+  where auth.uid() is not null and lower(u.email) = lower(trim(e))
+    and not coalesce(p.is_bot, false) and not wz_is_blocked(auth.uid(), p.id)
+  limit 1;
+$$;
+revoke all on function wz_find_by_email(text) from anon;

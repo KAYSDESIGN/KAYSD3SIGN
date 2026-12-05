@@ -300,7 +300,7 @@ $('login-form').onsubmit = async (e) => {
       const pseudo = f.pseudo.value.trim() || email.split('@')[0];
       const { data: existing } = await sb.from('wz_profiles').select('id').eq('id', data.user.id).maybeSingle();
       if (!existing) {
-        const { error: pe } = await sb.from('wz_profiles').insert({ id: data.user.id, email, pseudo, status, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] });
+        const { error: pe } = await sb.from('wz_profiles').insert({ id: data.user.id, pseudo, status, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] });
         if (pe) throw pe;
       }
     } else {
@@ -380,10 +380,11 @@ async function start(statusAtLogin) {
   if (!user) return showLogin();
   let { data: prof } = await sb.from('wz_profiles').select('*').eq('id', user.id).maybeSingle();
   if (!prof) { // compte créé ailleurs : on crée la fiche
-    const ins = await sb.from('wz_profiles').insert({ id: user.id, email: user.email, pseudo: user.email.split('@')[0] }).select().single();
+    const ins = await sb.from('wz_profiles').insert({ id: user.id, pseudo: user.email.split('@')[0] }).select().single();
     prof = ins.data;
   }
   me = prof;
+  me.email = user.email; // mon e-mail vient de ma session, il n'est plus public
   if (statusAtLogin && statusAtLogin !== me.status) await updateMe({ status: statusAtLogin });
 
   showApp();
@@ -756,8 +757,8 @@ function openSheet(kind) {
       <form class="row-form" id="add-form"><input type="text" name="who" required autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Pseudo ou e-mail"><button class="chip ok" type="submit">Ajouter</button></form>
       <div id="add-results"></div>
       <div class="sheet-section">Demandes reçues</div>
-      ${incoming.length ? incoming.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${render(c.profile.pseudo)}<small>${esc(c.profile.email)}</small></div><button class="chip ok" data-act="accept">Accepter</button><button class="chip" data-act="refuse">Refuser</button></div>`).join('') : '<div class="empty-line" style="padding-left:0">Aucune nouvelle demande.</div>'}
-      ${outgoing.length ? `<div class="sheet-section">En attente</div>${outgoing.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${esc(c.profile.email)}<small>n'a pas encore accepté</small></div><button class="chip" data-act="cancel">Annuler</button></div>`).join('')}` : ''}`;
+      ${incoming.length ? incoming.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${render(c.profile.pseudo)}${c.profile.personal_message ? `<small>${render(c.profile.personal_message)}</small>` : ''}</div><button class="chip ok" data-act="accept">Accepter</button><button class="chip" data-act="refuse">Refuser</button></div>`).join('') : '<div class="empty-line" style="padding-left:0">Aucune nouvelle demande.</div>'}
+      ${outgoing.length ? `<div class="sheet-section">En attente</div>${outgoing.map((c) => `<div class="req" data-id="${c.profile.id}">${avatar(c.profile)}<div class="req-main">${render(c.profile.pseudo)}<small>n'a pas encore accepté</small></div><button class="chip" data-act="cancel">Annuler</button></div>`).join('')}` : ''}`;
     $('add-form').onsubmit = addFriend;
     if (keep) { $('add-form').who.value = keep.v; $('add-results').innerHTML = keep.r; $('add-results').onclick = keep.c; if (keep.f) $('add-form').who.focus(); }
     body.onclick = async (e) => {
@@ -931,7 +932,8 @@ async function addFriend(e) {
   if (who.includes('@')) { // par e-mail, comme avant
     const email = who.toLowerCase();
     if (email === me.email) return toast('Wizbo', 'Tu ne peux pas t\'ajouter toi-même 😉');
-    const { data: p } = await sb.from('wz_profiles').select('id').ilike('email', email).maybeSingle();
+    const { data } = await sb.rpc('wz_find_by_email', { e: email });
+    const p = data?.[0];
     if (!p) return toast('Wizbo', `Aucun compte Wizbo pour <b>${esc(email)}</b>. Invite cette personne à s'inscrire !`);
     return sendRequest(p.id, esc(email));
   }
