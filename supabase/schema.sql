@@ -615,3 +615,12 @@ language sql security definer set search_path = public, auth stable as $$
   limit 1;
 $$;
 revoke all on function wz_find_by_email(text) from anon;
+-- E-mail vidé avec '' (et non null) : les anciennes versions de l'app encore ouvertes ne plantent pas.
+create or replace function wz_profiles_strip_email() returns trigger language plpgsql as $$
+begin new.email := ''; return new; end $$;
+update wz_profiles set email = '' where email is distinct from '';
+-- E-mail vidé avec '' (et non null) : les anciennes versions de l'app encore ouvertes ne plantent pas.
+drop index if exists wz_profiles_email_idx; -- l'unicité des e-mails est garantie par auth.users
+create or replace function wz_profiles_strip_email() returns trigger language plpgsql as $$
+begin new.email := ''; return new; end $$;
+update wz_profiles set email = '' where email is distinct from '';

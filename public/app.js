@@ -47,7 +47,7 @@ const outChannels = new Map(); // id -> canal de diffusion vers ce contact
 let typingTimer = null, lastTypingSent = 0, lastWizz = 0;
 
 /* ---------- utilitaires ---------- */
-const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const emoRe = new RegExp([':[a-z_]{2,20}:', ...Object.keys(EMOTICONS).sort((a, b) => b.length - a.length)
   .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))].join('|'), 'g');
 const emoCode = (tok) => (/^:[a-z_]{2,20}:$/.test(tok) ? tok.slice(1, -1) : EMOTICONS[tok]);
@@ -1497,6 +1497,15 @@ inputEl.addEventListener('blur', () => setTimeout(followKeyboard, 50));
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Mise à jour automatique : au retour dans l'app, on vérifie s'il y a une nouvelle version ;
+  // si oui, on recharge à ce moment-là (jamais en pleine saisie).
+  let updated = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { updated = true; });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    if (updated && !inputText().trim()) return location.reload();
+    (await navigator.serviceWorker.getRegistration())?.update().catch(() => {});
+  });
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') handleLink(e.data.url); });
 }
 const { data: { session } } = await sb.auth.getSession();
