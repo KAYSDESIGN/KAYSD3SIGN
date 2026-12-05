@@ -574,3 +574,6 @@ begin
     end if;
   end loop;
 end $$;
+
+-- Plus d'amie test ajoutée automatiquement aux nouveaux comptes (réactiver : enable trigger)
+alter table wz_profiles disable trigger wz_add_bot_friend;
