@@ -41,6 +41,7 @@ let me = null;            // ma ligne wz_profiles
 let contacts = [];        // [{ profile, status: 'pending'|'accepted', requester }]
 const online = new Map(); // id -> statut annoncé en direct
 const unread = new Map(); // id -> nb non lus
+const awayBg = new Set(); // amis dont l'app est ouverte en arrière-plan (affichés « Absent »)
 let presenceChannel = null, inboxChannel = null, dbChannel = null;
 let openChat = null;      // id du contact ouvert
 const outChannels = new Map(); // id -> canal de diffusion vers ce contact
@@ -76,7 +77,8 @@ function liveStatus(id) {
   if (id === me?.id) return me.status;
   const p = profileOf(id);
   if (p?.is_bot) return p.status; // l'amie de test n'a pas de présence temps réel
-  return online.get(id) ?? 'offline';
+  // pas dans la présence temps réel : « Absent » si son app est juste en arrière-plan, sinon « Hors ligne »
+  return online.get(id) ?? (awayBg.has(id) ? 'away' : 'offline');
 }
 function profileOf(id) { return contacts.find((c) => c.profile.id === id)?.profile; }
 
@@ -364,6 +366,7 @@ function translateError(m = '') {
 async function logout() {
   closeSheet();
   if (DEMO) { location.href = location.pathname; return; }
+  setBg(false); // déconnexion = « Hors ligne »
   await disablePush();
   await stop();
   await sb.auth.signOut();
@@ -390,6 +393,7 @@ async function start(statusAtLogin) {
   showApp();
   await loadContacts();
   await connectRealtime();
+  loadAway();
   sb.rpc('wz_mark_delivered').then(() => {});
   loadUnread();
   sb.rpc('wz_is_admin').then(({ data }) => { if (me) me.isAdmin = !!data; });
@@ -406,7 +410,7 @@ function showApp() {
 
 async function stop() {
   for (const ch of [presenceChannel, inboxChannel, dbChannel, ...outChannels.values()]) if (ch) await sb.removeChannel(ch);
-  presenceChannel = inboxChannel = dbChannel = null; outChannels.clear(); online.clear(); unread.clear();
+  presenceChannel = inboxChannel = dbChannel = null; outChannels.clear(); online.clear(); unread.clear(); awayBg.clear();
   me = null; contacts = []; openChat = null; hidden = new Set(); hiddenOpen = false;
 }
 
@@ -962,8 +966,43 @@ async function addFriend(e) {
 function trackPresence() {
   if (!presenceChannel) return;
   if (me.status === 'offline') presenceChannel.untrack();
-  else presenceChannel.track({ id: me.id, status: me.status });
+  // app en arrière-plan : on apparaît « Absent » (sauf si on a choisi « Apparaître hors ligne »)
+  else presenceChannel.track({ id: me.id, status: document.visibilityState === 'hidden' ? 'away' : me.status });
 }
+
+/* ---------- arrière-plan = « Absent » ---------- */
+let accessToken = null;
+sb.auth.onAuthStateChange((ev, session) => { accessToken = session?.access_token ?? null; });
+// Envoi fiable même quand l'app est en train de passer en arrière-plan ou de se fermer.
+function setBg(bg) {
+  if (!me || DEMO || !accessToken) return;
+  fetch(`${SUPABASE_URL}/rest/v1/rpc/wz_set_bg`, {
+    method: 'POST', keepalive: true,
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bg }),
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (!me || DEMO) return;
+  if (closing) return;
+  trackPresence();
+  if (document.visibilityState === 'hidden') setBg(true);
+});
+// Vraie fermeture : « Hors ligne ». (pagehide arrive avant le dernier visibilitychange : on bloque l'« arrière-plan » qui suivrait.)
+let closing = false;
+window.addEventListener('pagehide', (e) => { if (!e.persisted) { closing = true; setBg(false); } });
+window.addEventListener('pageshow', () => { closing = false; });
+let awayTimer = null;
+async function loadAway() {
+  if (!me || DEMO) return;
+  const { data } = await sb.rpc('wz_friends_away');
+  if (!me) return;
+  awayBg.clear(); for (const id of data ?? []) awayBg.add(id);
+  renderContacts(); if (openChat) renderChatHead();
+}
+const loadAwaySoon = () => { clearTimeout(awayTimer); awayTimer = setTimeout(loadAway, 1500); };
+setInterval(() => { if (document.visibilityState === 'visible') loadAway(); }, 60e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadAway(); });
 
 async function connectRealtime() {
   presenceChannel = sb.channel('wz-presence', { config: { presence: { key: me.id } } });
@@ -976,12 +1015,13 @@ async function connectRealtime() {
       for (const [id, metas] of Object.entries(state)) if (id !== me.id && metas[0]) online.set(id, metas[metas.length - 1].status);
       for (const [id] of online) {
         const p = profileOf(id);
-        if (!before.has(id) && p && !hidden.has(id) && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady && shouldAlertOnline(id)) {
+        if (!before.has(id) && !awayBg.has(id) && p && !hidden.has(id) && contacts.find((c) => c.profile.id === id)?.status === 'accepted' && presenceReady && shouldAlertOnline(id)) {
           sounds.login();
           toast('Wizbo', `<b>${render(p.pseudo)}</b> vient de se connecter.`, () => openConversation(id), p);
         }
       }
       presenceReady = true;
+      loadAwaySoon();
       renderContacts();
       if (openChat) renderChatHead();
     })

@@ -624,3 +624,44 @@ drop index if exists wz_profiles_email_idx; -- l'unicité des e-mails est garant
 create or replace function wz_profiles_strip_email() returns trigger language plpgsql as $$
 begin new.email := ''; return new; end $$;
 update wz_profiles set email = '' where email is distinct from '';
+-- ---------- App en arrière-plan = « Absent » (et non « Hors ligne ») ----------
+alter table wz_seen add column if not exists bg_at timestamptz; -- depuis quand l'app est en arrière-plan (null = au premier plan ou fermée)
+
+-- bg = true : l'app passe en arrière-plan ; bg = false : l'app est fermée pour de bon.
+create or replace function wz_set_bg(bg boolean) returns void language sql security definer set search_path = public as $$
+  insert into wz_seen (user_id, seen_at, bg_at) values (auth.uid(), now(), case when bg then now() end)
+  on conflict (user_id) do update set bg_at = case when bg then now() end, seen_at = now();
+$$;
+
+-- Mes amis dont l'app est ouverte en arrière-plan (depuis moins d'1 h), sauf s'ils ont choisi « Apparaître hors ligne ».
+create or replace function wz_friends_away() returns setof uuid language sql security definer set search_path = public stable as $$
+  select s.user_id from wz_seen s join wz_profiles p on p.id = s.user_id
+  where s.bg_at > now() - interval '1 hour' and p.status <> 'offline'
+    and exists (select 1 from wz_contacts c where c.status = 'accepted'
+                and ((c.requester = auth.uid() and c.addressee = s.user_id) or (c.addressee = auth.uid() and c.requester = s.user_id)));
+$$;
+revoke all on function wz_set_bg(boolean), wz_friends_away() from anon;
+
+-- Retour au premier plan après l'arrière-plan : ce n'est pas une nouvelle connexion (pas d'alerte « vient de se connecter »).
+create or replace function wz_heartbeat() returns void language plpgsql security definer set search_path = public as $$
+declare prev timestamptz; last_alert timestamptz; was_bg timestamptz; me wz_profiles; f uuid;
+begin
+  if auth.uid() is null then return; end if;
+  select seen_at, alerted_at, bg_at into prev, last_alert, was_bg from wz_seen where user_id = auth.uid();
+  insert into wz_seen (user_id, seen_at) values (auth.uid(), now())
+    on conflict (user_id) do update set seen_at = now(), bg_at = null;
+  if was_bg is not null and was_bg > now() - interval '1 hour' then return; end if;
+  -- Nouvelle connexion = absent depuis 10 min ; une alerte au plus toutes les 30 min ; rien en mode « Hors ligne ».
+  if prev is not null and prev > now() - interval '10 minutes' then return; end if;
+  if last_alert is not null and last_alert > now() - interval '30 minutes' then return; end if;
+  select * into me from wz_profiles where id = auth.uid();
+  if me.status = 'offline' or me.is_bot then return; end if;
+  update wz_seen set alerted_at = now() where user_id = auth.uid();
+  for f in select case when c.requester = auth.uid() then c.addressee else c.requester end
+           from wz_contacts c where c.status = 'accepted' and (c.requester = auth.uid() or c.addressee = auth.uid()) loop
+    if exists (select 1 from wz_profiles where id = f and notify_online)
+       and not exists (select 1 from wz_hidden where owner = f and friend = auth.uid()) then
+      perform wz_push(f, me.pseudo, 'vient de se connecter 🟢', 'online-' || auth.uid(), '?chat=' || auth.uid(), null, 'online', null);
+    end if;
+  end loop;
+end $$;
