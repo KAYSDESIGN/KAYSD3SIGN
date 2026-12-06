@@ -1,0 +1,84 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const W=+(q.get('w')||1202), H=+(q.get('h')||1440), YAW=+(q.get('yaw')||-40), ELEV=+(q.get('elev')||8);
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setPixelRatio(1); r.setSize(W,H); r.setClearColor(0x000000,0);
+r.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene=new THREE.Scene();
+const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const B={};
+new GLTFLoader().load(q.get('f')||'corps.glb',(g)=>{
+  let src; g.scene.traverse(o=>{ if(o.isMesh) src=o; });
+  const geo=src.geometry.clone(); geo.morphAttributes={}; // le test de ChatGPT (cibles Pas_A/Pas_B) est remplacé par le squelette
+  const P=geo.attributes.position, n=P.count;
+  // os (en coordonnées du modèle : y vers le haut, face vers +z, hauteur 1)
+  const mk=(name,parent,x,y,z)=>{const b=new THREE.Bone(); b.name=name; b.position.set(x,y,z); if(parent){ const w=new THREE.Vector3(); parent.getWorldPosition(w); b.position.sub(w); parent.add(b);} B[name]=b; b.updateMatrixWorld(true); return b;};
+  const root=mk('root',null,0,-0.5,0); root.updateMatrixWorld(true);
+  const pelvis=mk('pelvis',root,0,-0.33,0);
+  const legL=mk('legL',pelvis,0.155,-0.36,0.0), legR=mk('legR',pelvis,-0.155,-0.36,0.0);
+  const chest=mk('chest',pelvis,0,-0.12,0);
+  const meche=mk('meche',chest,0.0,0.26,0.02);
+  const armL=mk('armL',chest,0.29,0.04,0.0), armR=mk('armR',chest,-0.29,0.04,0.0);
+  const bones=[root,pelvis,legL,legR,chest,meche,armL,armR]; const id=Object.fromEntries(bones.map((b,i)=>[b.name,i]));
+  const si=new Uint16Array(n*4), sw=new Float32Array(n*4);
+  for(let i=0;i<n;i++){
+    const x=P.getX(i), y=P.getY(i), z=P.getZ(i);
+    const leg=ss(-0.30,-0.40,y);                      // jambes : sous le ventre
+    const side=ss(-0.04,0.04,x);
+    const arm=(1-leg)*ss(0.27,0.35,Math.abs(x))*ss(-0.34,-0.24,y)*(1-ss(0.10,0.20,y));
+    const mec=ss(0.24,0.34,y)*(1-arm);
+    const up=ss(-0.30,0.05,y);                         // buste (haut) / bassin (bas)
+    let w={ legL:leg*side, legR:leg*(1-side), armL:arm*(x>0?1:0), armR:arm*(x<0?1:0), meche:mec };
+    const rest=Math.max(0,1-leg-arm-mec);
+    w.chest=rest*up; w.pelvis=rest*(1-up);
+    const e=Object.entries(w).filter(([,v])=>v>1e-4).sort((a,b)=>b[1]-a[1]).slice(0,4); const s=e.reduce((m,[,v])=>m+v,0)||1;
+    e.forEach(([k,v],j)=>{ si[i*4+j]=id[k]; sw[i*4+j]=v/s; });
+    if(!e.length){ si[i*4]=id.pelvis; sw[i*4]=1; }
+  }
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4)); geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  const mat=new THREE.MeshBasicMaterial({map:src.material.map});
+  const mesh=new THREE.SkinnedMesh(geo,mat); mesh.add(root); mesh.bind(new THREE.Skeleton(bones)); scene.add(mesh);
+  for(const b of bones) b.userData.rest={p:b.position.clone(),q:b.quaternion.clone()};
+  // caméra orthographique de 3/4 (tourné vers la droite), cadrée sur la pose de repos
+  const cam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
+  const a=YAW*Math.PI/180, e=ELEV*Math.PI/180;
+  cam.position.set(Math.sin(a)*Math.cos(e)*3, Math.sin(e)*3, Math.cos(a)*Math.cos(e)*3); cam.lookAt(0,0,0); cam.updateMatrixWorld(true);
+  const inv=cam.matrixWorldInverse; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const v=new THREE.Vector3();
+  for(let i=0;i<n;i++){ v.fromBufferAttribute(P,i).applyMatrix4(inv); x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y); }
+  const top=+(q.get('top')||0.01), bot=+(q.get('bot')||0.003);     // marges (fraction de la hauteur)
+  const hh=(y1-y0)/(1-top-bot), cx=(x0+x1)/2, ww=hh*W/H;
+  cam.left=cx-ww/2; cam.right=cx+ww/2; cam.bottom=y0-hh*bot; cam.top=cam.bottom+hh; cam.updateProjectionMatrix();
+  window.cam=cam;
+  // la marche : phi ∈ [0,1) = deux pas
+  const D=Math.PI/180;
+  window.pose=(phi,o={})=>{
+    const A=(o.A??24)*D, L=0.135;
+    for(const b of bones){ b.position.copy(b.userData.rest.p); b.quaternion.copy(b.userData.rest.q); b.scale.set(1,1,1); b.rotation.setFromQuaternion(b.quaternion); }
+    let drop=0, squash=0;
+    [legL,legR].forEach((leg,k)=>{
+      const p=(((2*phi+k)%2)+2)%2; let rel,lift=0;
+      if(p<1){ rel=0.5-p; const s=Math.exp(-Math.pow(p/0.16,2)); squash=Math.max(squash,s); }
+      else { const t=p-1; rel=-0.5+t*t*(3-2*t); lift=Math.sin(Math.PI*t); }
+      const th=rel*2*A;
+      leg.rotation.x=-th;                               // vers l'avant (+z)
+      leg.position.y+=lift*(o.lift??0.045);
+      if(p<1) drop=Math.max(drop,L*(1-Math.cos(th)));
+    });
+    const c=Math.cos(2*Math.PI*phi), sN=Math.sin(2*Math.PI*phi), s2=Math.sin(4*Math.PI*phi);
+    root.position.y-=drop;
+    pelvis.rotation.z=(o.roll??5)*D*Math.sin(2*Math.PI*phi);   // se balance sur la jambe d'appui
+    chest.rotation.x=(o.lean??7)*D;                            // penché en avant, l'air décidé
+    chest.rotation.y=(o.twist??6)*D*Math.sin(2*Math.PI*phi);   // les épaules tournent à l'opposé des jambes
+    chest.scale.set(1+(o.sq??0.035)*squash,1-(o.sq??0.035)*1.6*squash,1+(o.sq??0.035)*squash); // il tape du pied
+    armL.rotation.x=-(o.arm??14)*D*Math.sin(2*Math.PI*phi); armR.rotation.x=(o.arm??14)*D*Math.sin(2*Math.PI*phi);
+    armL.rotation.z=(o.armUp??5)*D*Math.max(0,Math.sin(2*Math.PI*phi)); armR.rotation.z=-(o.armUp??5)*D*Math.max(0,-Math.sin(2*Math.PI*phi));
+    meche.rotation.x=-(o.mx??9)*D*Math.sin(4*Math.PI*phi-1.0);  // la mèche suit avec un temps de retard
+    meche.rotation.z=-(o.mz??6)*D*Math.sin(2*Math.PI*phi-0.9);
+    r.render(scene,cam);
+  };
+  window.ready=true; window.pose(0);
+});
+</script></body></html>
