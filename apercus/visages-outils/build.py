@@ -23,6 +23,8 @@ for k in ('eyeL','eyeR'):
     if C.get('eyeFromColor'):
         # la vraie ouverture de l'œil (blanc, iris, contour), sans les cils ni la peau qui la recouvre
         far=(np.abs(rgb-np.array(C['skin'],np.float32)).sum(-1)>C.get('skinTol',150))&(orig[...,3]>200)
+        if C.get('eyeRule')=='blue':  # peau bleue : le blanc de l'œil est bien moins bleu, l'iris et le contour plus sombres
+            far=(((rgb[...,2]-rgb[...,0])<C.get('bMinusR',90))|(rgb.mean(-1)<C.get('darkLum2',110)))&(orig[...,3]>200)
         e=(far&(m>0)).astype(np.uint8)
         e=cv2.morphologyEx(e,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
         n,lab,st,_=cv2.connectedComponentsWithStats(e); e=(lab==1+np.argmax(st[1:,4])).astype(np.uint8)
@@ -85,20 +87,27 @@ for e,i in (('eyeL','irisL'),('eyeR','irisR')):
     pt=orig[sy:sy+h,sx:sx+w].copy()
     ringe=(cv2.dilate(M[e],np.ones((21,21),np.uint8))>0)&(cv2.dilate(M[e],np.ones((9,9),np.uint8))==0)&(np.abs(rgb-skin).sum(-1)<120)&(orig[...,3]>250)
     target=skin if C.get('skinFixed') else (np.median(rgb[ringe],0) if ringe.sum()>20 else skin)
-    pt[...,:3]=pt[...,:3]-cv2.GaussianBlur(pt[...,:3],(0,0),3)+target
+    pt[...,:3]=(0 if C.get('flatSkin') else pt[...,:3]-cv2.GaussianBlur(pt[...,:3],(0,0),3))+target
+    # œil fermé : posé par-dessus l'œil ET son contour (un peu plus grand que l'œil, bord adouci)
+    pd=C.get('closedPad',6); X0,Y0,WW,HH=x0-pd,y0-pd,w+2*pd,h+2*pd
+    pc=orig[Y0+src_off[1]:Y0+src_off[1]+HH, X0+src_off[0]:X0+src_off[0]+WW].copy()
+    pc[...,:3]=(0 if C.get('flatSkin') else pc[...,:3]-cv2.GaussianBlur(pc[...,:3],(0,0),3))+target
+    if C.get('inpaintSkin'):  # peau lisse : on reconstruit la peau sous l'œil à partir de ce qui l'entoure
+        hm=cv2.dilate(M[e],np.ones((2*pd+5,)*2,np.uint8))
+        ip=cv2.inpaint(base[...,:3].clip(0,255).astype(np.uint8),hm,25,cv2.INPAINT_NS).astype(np.float32)
+        ip=cv2.GaussianBlur(ip,(0,0),4)*hm[...,None]+ip*(1-hm[...,None])
+        pc[...,:3]=ip[Y0:Y0+HH,X0:X0+WW]
+        pt[...,:3]=ip[y0:y0+h,x0:x0+w]
+    yy2=np.mgrid[0:HH,0:WW][0]
+    if not C.get('inpaintSkin'): pc[...,:3]*=(1.02-0.07*(yy2/HH))[...,None]
+    am=feather(cv2.dilate(M[e],np.ones((2*pd-1,)*2,np.uint8)),1.5)[Y0:Y0+HH,X0:X0+WW]
+    pc[...,3]=255*am
     yy,xx=np.mgrid[0:h,0:w]; ex=(xx-w/2)/(w/2)
     low=h*(1.0-0.2*(1-ex**2))
     lid=pt.copy(); lid[...,:3]*=(1.04-0.12*(yy/h))[...,None]; lid[...,3]=255*np.clip((low-yy)/1.6,0,1)
     line=np.exp(-((yy-(low-2.5))/2.0)**2); lc=np.array(C['lash'],np.float32)
     lid[...,:3]=lid[...,:3]*(1-0.95*line[...,None])+lc*0.95*line[...,None]
     Image.fromarray(lid.clip(0,255).astype(np.uint8)).save(f'{OUT}/lid{e[-1]}.webp',lossless=True)
-    # œil fermé : posé par-dessus l'œil ET son contour (un peu plus grand que l'œil, bord adouci)
-    pd=C.get('closedPad',6); X0,Y0,WW,HH=x0-pd,y0-pd,w+2*pd,h+2*pd
-    pc=orig[Y0+src_off[1]:Y0+src_off[1]+HH, X0+src_off[0]:X0+src_off[0]+WW].copy()
-    pc[...,:3]=pc[...,:3]-cv2.GaussianBlur(pc[...,:3],(0,0),3)+target
-    yy2=np.mgrid[0:HH,0:WW][0]; pc[...,:3]*=(1.02-0.07*(yy2/HH))[...,None]
-    am=feather(cv2.dilate(M[e],np.ones((2*pd-1,)*2,np.uint8)),1.5)[Y0:Y0+HH,X0:X0+WW]
-    pc[...,3]=255*am
     np.save(f'/tmp/claude-0/s/238060271257/scratchpad/faces/{ID}-closed{e[-1]}.npy',pc)
     cfg['closed'+e[-1]]=[X0,Y0,WW,HH]
 # --- planche ChatGPT
