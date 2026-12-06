@@ -1,0 +1,14 @@
+À joindre pour chaque personnage : son image « parle » (PNG fond transparent) et l'image « repères ».
+Un personnage à la fois. Remplace [NOM] par Joie, Tristesse, Peur, Dégoût ou Désir.
+
+---
+
+À partir de l'image jointe de [NOM] (pose « parle »), prépare des éléments de visage séparés sur fond transparent, exactement dans le même style, la même matière, les mêmes couleurs et la même lumière que l'original. L'image « repères » montre où se trouvent ses sourcils, ses yeux et sa bouche.
+
+1. Visage vide : la même image de [NOM], identique, mais sans sourcils et sans bouche (juste la peau à leur place). Les yeux restent. Même cadrage, même taille.
+2. Bouches (même taille que sa bouche actuelle) : grand sourire ouvert, petit sourire fermé, moue triste, « o » de surprise, bouche serrée, sourire en coin, petite bouche avec les dents un peu visibles.
+3. Yeux fermés : une paire de traits de cils en arc doux (clignement), une paire plus marquée (yeux fermés apaisés).
+4. Sourcils : relevés (surprise), inclinés (tristesse), froncés (colère), une paire par variante, de la même couleur que ses sourcils actuels.
+
+Tous les éléments 2 à 4 peuvent être sur une seule planche, bien espacés, sur fond transparent.
+Ne modifie rien d'autre : pas le corps, pas les yeux ouverts, pas les couleurs.
