@@ -1,0 +1,11 @@
+{"id":"peur","vide":"/tmp/claude-0/s/238060271257/scratchpad/peur/vide-aligne.png","parts":"/tmp/claude-0/s/238060271257/scratchpad/peur/parts.png","partRule":"purple",
+ "browL":{"box":[66,94,121,148],"lo":[80,40,110],"hi":[150,112,182]},
+ "browR":{"box":[143,77,204,113],"lo":[80,40,110],"hi":[150,112,182]},
+ "eyeL":[[117,192],[41,43],0], "eyeR":[[190,170],[31,43],0],
+ "irisL":[[139,182],21], "irisR":[[198,161],18],
+ "mouth":[[169,251],[19,15]],
+ "skin":[169,131,197], "skinTol":90, "eyeFromColor":true, "irisInset":5, "inpaintSkin":true, "closedPad":5, "zoneDil":9,
+ "edge":[60,40,80], "lash":[80,50,110], "skinOffset":[0,120],
+ "sheet":{"brows":{"surpris":[[13,12],[48,52],-4],"triste":[[14,15],[50,54],-1],"furieux":[[17,16],[50,54],3]},
+   "mouths":{"sourire":[1,42,2],"ferme":[4,38,0],"moue":[3,32,2],"o":[2,22,0],"grogne":[7,38,0],"coin":[5,40,0],"dents":[6,40,0]},
+   "closed":{"blink":[8,9],"doux":[10,11],"full":true}}}

@@ -112,7 +112,11 @@ for e,i in (('eyeL','irisL'),('eyeR','irisR')):
     cfg['closed'+e[-1]]=[X0,Y0,WW,HH]
 # --- planche ChatGPT
 sheet=np.array(Image.open(C['parts']).convert('RGBA'))
-m=cv2.morphologyEx((sheet[...,3]>200).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
+m=(sheet[...,3]>200).astype(np.uint8)
+if C.get('partRule')=='purple':  # planche avec des taches parasites (bleu vif, magenta) : ne garder que les teintes du personnage
+    sr=sheet[...,:3].astype(int); m=(((np.abs(sr[...,0]-sr[...,2])<90)|(sr.mean(-1)>200))&(sheet[...,3]>200)).astype(np.uint8)
+    m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((5,5),np.uint8))
+else: m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
 lab=cv2.connectedComponentsWithStats(m)[1]
 def part(i):
     ys,xs=np.nonzero(lab==i); x0,y0,x1,y1=xs.min()-3,ys.min()-3,xs.max()+4,ys.max()+4
@@ -134,7 +138,14 @@ for nm,(i,w,dy) in P['mouths'].items(): out['mouths'][nm]={'img':f'bouche-{nm}',
 for side in 'LR':
     cl=np.load(f'/tmp/claude-0/s/238060271257/scratchpad/faces/{ID}-closed{side}.npy'); h,w=cl.shape[:2]
     for kind in ('blink','doux'):
-        arc=part(P['closed'][kind][0 if side=='L' else 1]); s=(w*P['closed'].get('w',0.85))/arc.width; arc=arc.resize((round(arc.width*s),round(arc.height*s)),Image.LANCZOS)
+        arc=part(P['closed'][kind][0 if side=='L' else 1])
+        if P['closed'].get('full'):  # paupières entières (dômes) : elles couvrent tout l'œil
+            arc=arc.resize((w,h),Image.LANCZOS); aa=np.array(arc).astype(np.float32)
+            sel=aa[...,3]>200; ref=cl[...,:3][cl[...,3]>200]
+            aa[...,:3]+=(np.median(ref,0)-np.median(aa[...,:3][sel],0))*C.get('domeMatch',0.8)  # teinte accordée à la peau autour de l'œil
+            arc=Image.fromarray(aa.clip(0,255).astype(np.uint8))
+            im=Image.fromarray(cl.clip(0,255).astype(np.uint8)); im.alpha_composite(arc); im.save(f'{OUT}/closed{side}-{kind}.webp',lossless=True); continue
+        s=(w*P['closed'].get('w',0.85))/arc.width; arc=arc.resize((round(arc.width*s),round(arc.height*s)),Image.LANCZOS)
         im=Image.fromarray(cl.clip(0,255).astype(np.uint8)); im.alpha_composite(arc,(round(w/2-arc.width/2),round(h*0.5-arc.height/2)))  # (w, h : taille avec la marge)
         im.save(f'{OUT}/closed{side}-{kind}.webp',lossless=True)
 out['eyes']={e:cfg[e] for e in ('eyeL','eyeR','irisL','irisR','closedL','closedR')}
