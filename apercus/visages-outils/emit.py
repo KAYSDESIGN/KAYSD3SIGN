@@ -11,7 +11,7 @@ def eye(s): return f'{{ ball: "{F}eye{s}.webp", mask: "{F}eye{s}-mask.png", lid:
 face=f'''    // Visage animé (pose « parle ») : calques par-dessus l'image validée, en pixels de l'image ({W} × {H}).
     // Visage vide, sourcils, bouches et yeux fermés : éléments préparés par ChatGPT, recalés sur l'image.
     face: {{
-      pose: "parle",{" noLid: true," if ID in ("joie", "degout") else ""} size: [{W}, {H}], base: "{F}base.webp",
+      pose: "parle",{" noLid: true," if ID in ("joie", "degout", "desir") else ""} size: [{W}, {H}], base: "{F}base.webp",
       brows: {brows},
       eyes: [
         {eye("L")},

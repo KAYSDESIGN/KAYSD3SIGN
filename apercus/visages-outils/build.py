@@ -113,16 +113,27 @@ for e,i in (('eyeL','irisL'),('eyeR','irisR')):
 # --- planche ChatGPT
 sheet=np.array(Image.open(C['parts']).convert('RGBA'))
 m=(sheet[...,3]>200).astype(np.uint8)
-if C.get('partRule')=='purple':  # planche avec des taches parasites (bleu vif, magenta) : ne garder que les teintes du personnage
+if C.get('partRule')=='pink':  # taches rouge pur sur la planche : garder le rose (avec du bleu) et les blancs
+    sr=sheet[...,:3].astype(int); m=(((sr[...,2]>55)|(sr.mean(-1)>200))&(sheet[...,3]>200)).astype(np.uint8)
+    m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((5,5),np.uint8))
+elif C.get('partRule')=='purple':  # planche avec des taches parasites (bleu vif, magenta) : ne garder que les teintes du personnage
     sr=sheet[...,:3].astype(int); m=(((np.abs(sr[...,0]-sr[...,2])<90)|(sr.mean(-1)>200))&(sheet[...,3]>200)).astype(np.uint8)
     m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((5,5),np.uint8))
 else: m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
 lab=cv2.connectedComponentsWithStats(m)[1]
 def part(i):
-    ys,xs=np.nonzero(lab==i); x0,y0,x1,y1=xs.min()-3,ys.min()-3,xs.max()+4,ys.max()+4
-    p=sheet[y0:y1,x0:x1].copy(); keep=feather(cv2.dilate((lab[y0:y1,x0:x1]==i).astype(np.uint8),np.ones((3,3),np.uint8)),0.7)
+    sel=np.isin(lab,i if isinstance(i,list) else [i])
+    ys,xs=np.nonzero(sel); x0,y0,x1,y1=xs.min()-3,ys.min()-3,xs.max()+4,ys.max()+4
+    p=sheet[y0:y1,x0:x1].copy(); keep=feather(cv2.dilate(sel[y0:y1,x0:x1].astype(np.uint8),np.ones((3,3),np.uint8)),0.7)
     p[...,3]=(p[...,3]*keep).astype(np.uint8); return Image.fromarray(p)
+def tint(img,target=None,mul=None):
+    a=np.array(img).astype(np.float32); sel=a[...,3]>200
+    if target is not None: a[...,:3]+=np.array(target,np.float32)-np.median(a[...,:3][sel],0)
+    if mul is not None: a[...,:3]*=mul
+    return Image.fromarray(a.clip(0,255).astype(np.uint8))
 def place(name,img,width,center):
+    if name.startswith('brow') and C.get('browTint'): img=tint(img,target=C['browTint'])
+    if name.startswith('bouche') and C.get('mouthMul'): img=tint(img,mul=C['mouthMul'])
     s=width/img.width; im=img.resize((max(1,round(img.width*s)),max(1,round(img.height*s))),Image.LANCZOS); im.save(f'{OUT}/{name}.webp',lossless=True)
     return [round(center[0]-im.width/2),round(center[1]-im.height/2),im.width,im.height]
 def ctr(m): ys,xs=np.nonzero(m); return [(xs.min()+xs.max())/2,(ys.min()+ys.max())/2]
