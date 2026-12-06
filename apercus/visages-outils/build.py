@@ -19,7 +19,17 @@ for k in ('browL','browR'):
     m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8)); n,lab,st,_=cv2.connectedComponentsWithStats(m); m=(lab==1+np.argmax(st[1:,4])).astype(np.uint8)
     M[k]=cv2.dilate(m,np.ones((5,5),np.uint8))
 for k in ('eyeL','eyeR'):
-    (cx,cy),(rx,ry),a=C[k]; m=blank(); cv2.ellipse(m,(cx,cy),(rx,ry),a,0,360,1,-1); M[k]=m
+    (cx,cy),(rx,ry),a=C[k]; m=blank(); cv2.ellipse(m,(cx,cy),(rx+6,ry+6),a,0,360,1,-1)
+    if C.get('eyeFromColor'):
+        # la vraie ouverture de l'œil (blanc, iris, contour), sans les cils ni la peau qui la recouvre
+        far=(np.abs(rgb-np.array(C['skin'],np.float32)).sum(-1)>C.get('skinTol',150))&(orig[...,3]>200)
+        e=(far&(m>0)).astype(np.uint8)
+        e=cv2.morphologyEx(e,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+        n,lab,st,_=cv2.connectedComponentsWithStats(e); e=(lab==1+np.argmax(st[1:,4])).astype(np.uint8)
+        ff=e.copy(); mk=np.zeros((H+2,W+2),np.uint8); cv2.floodFill(ff,mk,(0,0),1); e=e|(1-ff)
+        M[k]=cv2.dilate(e,np.ones((3,3),np.uint8))
+    else:
+        m=blank(); cv2.ellipse(m,(cx,cy),(rx,ry),a,0,360,1,-1); M[k]=m
 for k in ('irisL','irisR'):
     (cx,cy),r=C[k]; m=blank(); cv2.circle(m,(cx,cy),r,1,-1); M[k]=m&M['eye'+k[-1]]
 (cx,cy),(rx,ry)=C['mouth']; m=blank(); cv2.ellipse(m,(cx,cy),(rx,ry),0,0,360,1,-1); M['mouth']=m
@@ -48,18 +58,28 @@ for e,i in (('eyeL','irisL'),('eyeR','irisR')):
     inner=cv2.erode(M[e],np.ones((C.get('rim',9),)*2,np.uint8)).astype(bool)
     hole=(cv2.dilate(M[i],np.ones((11,11),np.uint8)).astype(bool)|(em&(lum<C.get('darkLum',150))))&inner
     white=em&~hole&(lum>150)&inner; med=np.median(rgb[white],0)
-    r=rgb.astype(np.uint8).copy(); r[hole]=med; r[~inner]=med
-    r=cv2.inpaint(r,(hole).astype(np.uint8),5,cv2.INPAINT_TELEA).astype(np.float32)
-    ys,xs=np.nonzero(em); cy,cx=ys.mean(),xs.mean(); ry,rx=(ys.max()-ys.min())/2,(xs.max()-xs.min())/2
-    Y,X=np.mgrid[0:H,0:W]; d=np.sqrt(((X-cx)/rx)**2+((Y-cy)/ry)**2)
-    r=r*(1-C.get('rimShade',0.3)*np.clip((d-0.72)/0.25,0,1)-0.15*np.clip((cy-Y)/ry,0,1))[...,None]
-    t=np.clip((d-C.get('edgeAt',0.9))/0.06,0,1)[...,None]; r=r*(1-t)+edge*t
-    ball=np.dstack([r,np.full((H,W),255,np.float32)])
-    cfg[e]=save_layer(e,ball,feather(M[e],0.8),pad=1)
+    r=rgb.astype(np.uint8).copy()
+    if C.get('eyeFromColor'):
+        hole=cv2.dilate(M[i],np.ones((7,7),np.uint8)).astype(bool)&inner
+        ring2=em&~hole&(lum>170); med=np.median(rgb[ring2],0)
+        r[hole]=med; r=cv2.inpaint(r,hole.astype(np.uint8),7,cv2.INPAINT_TELEA).astype(np.float32)
+        ball=np.dstack([r,np.full((H,W),255,np.float32)])
+        cfg[e]=save_layer(e,ball,feather(M[e],0.6),pad=1)
+    else:
+        r[hole]=med; r[~inner]=med
+        r=cv2.inpaint(r,(hole).astype(np.uint8),5,cv2.INPAINT_TELEA).astype(np.float32)
+    if not C.get('eyeFromColor'):
+        ys,xs=np.nonzero(em); cy,cx=ys.mean(),xs.mean(); ry,rx=(ys.max()-ys.min())/2,(xs.max()-xs.min())/2
+        Y,X=np.mgrid[0:H,0:W]; d=np.sqrt(((X-cx)/rx)**2+((Y-cy)/ry)**2)
+        r=r*(1-C.get('rimShade',0.3)*np.clip((d-0.72)/0.25,0,1)-0.15*np.clip((cy-Y)/ry,0,1))[...,None]
+        t=np.clip((d-C.get('edgeAt',0.9))/0.06,0,1)[...,None]; r=r*(1-t)+edge*t
+        ball=np.dstack([r,np.full((H,W),255,np.float32)])
+        cfg[e]=save_layer(e,ball,feather(M[e],0.8),pad=1)
     x0,y0,w,h=cfg[e]
     mk=(feather(M[e],0.8)*255).astype(np.uint8)[y0:y0+h,x0:x0+w]
     Image.fromarray(np.dstack([np.zeros_like(mk)]*3+[mk])).save(f'{OUT}/{e}-mask.png')
-    cfg[i]=save_layer(i,orig,feather(M[i],0.8))
+    im_i=M[i]&cv2.erode(M[e],np.ones((C.get('irisInset',1),)*2,np.uint8)) if C.get('eyeFromColor') else M[i]
+    cfg[i]=save_layer(i,orig,feather(im_i,0.8))
     # peau (texture fine prise ailleurs sur le corps, couleur de la peau autour de l'œil)
     sy,sx=y0+src_off[1],x0+src_off[0]
     pt=orig[sy:sy+h,sx:sx+w].copy()
@@ -70,7 +90,7 @@ for e,i in (('eyeL','irisL'),('eyeR','irisR')):
     low=h*(1.0-0.2*(1-ex**2))
     lid=pt.copy(); lid[...,:3]*=(1.04-0.12*(yy/h))[...,None]; lid[...,3]=255*np.clip((low-yy)/1.6,0,1)
     line=np.exp(-((yy-(low-2.5))/2.0)**2); lc=np.array(C['lash'],np.float32)
-    lid[...,:3]=lid[...,:3]*(1-0.75*line[...,None])+lc*0.75*line[...,None]
+    lid[...,:3]=lid[...,:3]*(1-0.95*line[...,None])+lc*0.95*line[...,None]
     Image.fromarray(lid.clip(0,255).astype(np.uint8)).save(f'{OUT}/lid{e[-1]}.webp',lossless=True)
     # œil fermé : posé par-dessus l'œil ET son contour (un peu plus grand que l'œil, bord adouci)
     pd=C.get('closedPad',6); X0,Y0,WW,HH=x0-pd,y0-pd,w+2*pd,h+2*pd
