@@ -568,7 +568,7 @@ function renderContacts() {
   if (favs.length) {
     const sec = document.createElement('section');
     sec.className = 'group glass'; sec.dataset.g = 'fav';
-    sec.innerHTML = `<div class="group-head"><span class="fav-star" aria-hidden="true">★</span>Favoris</div><div class="group-list"></div>`;
+    sec.innerHTML = `<div class="group-head"><span class="fav-star" aria-hidden="true">★</span>Favoris <span class="g-count">(${favs.length})</span></div><div class="group-list"></div>`;
     const ul = sec.querySelector('.group-list');
     favs.sort((a, b) => GROUPS.findIndex((g) => g.match(liveStatus(a.id))) - GROUPS.findIndex((g) => g.match(liveStatus(b.id))))
       .forEach((p) => ul.append(contactRow(p, `<span class="st-txt" data-s="${liveStatus(p.id)}">${STATUS_LABEL[liveStatus(p.id)]}</span>`)));
@@ -579,9 +579,9 @@ function renderContacts() {
     if (!accepted.length || (!list.length && !DEMO)) continue;
     const sec = document.createElement('section');
     sec.className = 'group glass'; sec.dataset.g = g.key;
-    sec.innerHTML = `<div class="group-head"><i class="led" data-s="${g.key}"></i>${g.title}</div><div class="group-list"></div>`;
+    sec.innerHTML = `<div class="group-head"><i class="led" data-s="${g.key}"></i>${g.title} <span class="g-count">(${list.length})</span></div><div class="group-list"></div>`;
     const ul = sec.querySelector('.group-list');
-    list.forEach((p) => ul.append(contactRow(p)));
+    list.forEach((p) => ul.append(contactRow(p, p.personal_message ? render(p.personal_message) : STATUS_LABEL[liveStatus(p.id)])));
     box.append(sec);
   }
   updateBadges();
@@ -1178,7 +1178,7 @@ function appendMessage(m) {
   if (mine && m.kind !== 'wizz') {
     el.dataset.id = m.id; el._m = m;
     // Bulle de texte : coches après l'heure, en bas à droite ; sinon à côté de l'heure du haut.
-    (el.querySelector(':scope > .meta') || el.querySelector('.who'))?.insertAdjacentHTML('beforeend', `<img class="tick" alt="">`);
+    (el.querySelector(':scope > .meta') || el.querySelector('.who'))?.insertAdjacentHTML('beforeend', `<span class="tick" role="img"></span>`);
     setTick(el, { ...m, ...tickState.get(m.id) });
   }
   // Les images changent la hauteur en chargeant : on reste en bas si on y était.
@@ -1189,14 +1189,20 @@ function appendMessage(m) {
 
 /* ---------- accusés : envoyé ✓ / reçu ✓✓ / lu ✓✓ bleu ---------- */
 const tickState = new Map(); // id -> { delivered_at, read_at } reçus avant l'affichage du message
+// Coches fines : ✓ envoyé (gris), ✓✓ reçu (gris), ✓✓ lu (bleu).
+const TICK_SVG = {
+  sent: '<svg viewBox="0 0 12 10"><path d="M1.2 5.4l3 3L10.8 1.6"/></svg>',
+  delivered: '<svg viewBox="0 0 17 10"><path d="M1.2 5.4l3 3L10.8 1.6M7.6 8.1l.3.3L14.5 1.6"/></svg>',
+};
+TICK_SVG.read = TICK_SVG.delivered;
 function setTick(el, m) {
-  const img = el.querySelector('.tick'); if (!img) return;
+  const tk = el.querySelector('.tick'); if (!tk) return;
   // Accusés de lecture désactivés : je ne vois pas non plus ceux des autres.
   const st = m.read_at && me?.read_receipts !== false ? 'read' : (m.delivered_at || m.read_at) ? 'delivered' : 'sent';
-  if (img.dataset.st === st) return;
-  img.dataset.st = st;
-  img.src = `icons/tick-${st}.png`;
-  img.alt = st === 'read' ? 'Lu' : st === 'delivered' ? 'Reçu' : 'Envoyé';
+  if (tk.dataset.st === st) return;
+  tk.dataset.st = st;
+  tk.innerHTML = TICK_SVG[st];
+  tk.setAttribute('aria-label', st === 'read' ? 'Lu' : st === 'delivered' ? 'Reçu' : 'Envoyé');
 }
 function updateTicks(m) {
   tickState.set(m.id, { delivered_at: m.delivered_at, read_at: m.read_at });

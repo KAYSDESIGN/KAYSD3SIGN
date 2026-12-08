@@ -1008,3 +1008,165 @@ html.chat-open body { position: fixed; inset: 0; width: 100%; }
 .code-input { text-align: center; font-size: 28px; font-weight: 900; letter-spacing: 14px; padding-left: 28px; max-width: 200px; margin: 0 auto 10px; display: block; }
 #h-list .row { width: 100%; }
 .confirm-box li b { display: inline; font-size: inherit; margin: 0; }
+
+/* ==================================================================
+   Refonte épurée (déc. 2026)
+   - Règles de STRUCTURE (tailles, contours, séparations) : tous les thèmes.
+   - Règles de COULEUR : uniquement Wizbo jour (préfixe W ci-dessous).
+     Le mode nuit et les thèmes Candy / Océan / Émeraude / Miel gardent
+     leurs propres couleurs, définies plus haut.
+   W = html:not([data-theme="dark"]):not([data-palette])
+   ================================================================== */
+:root { --sep: rgba(30, 45, 106, 0.08); --edge: rgba(30, 45, 106, 0.09); --tick-read: #2b8cff; }
+:root[data-theme="dark"] { --sep: rgba(170, 185, 255, 0.13); --edge: rgba(255, 255, 255, 0.12); --tick-read: #6cc6ff; }
+:root[data-palette] { --sep: var(--line); }
+
+/* --- Fond bleu très clair, verre allégé (Wizbo jour) --- */
+html:not([data-theme="dark"]):not([data-palette]) body { background: #ecf2fe; }
+html:not([data-theme="dark"]):not([data-palette]) .bg,
+html:not([data-theme="dark"]):not([data-palette]) .chat::before {
+  background: radial-gradient(90% 45% at 50% 0%, #f7faff, rgba(247,250,255,0) 70%),
+    radial-gradient(70% 40% at 100% 100%, rgba(214, 246, 240, 0.55), transparent 70%),
+    linear-gradient(180deg, #eef4ff 0%, #e8effd 100%);
+}
+.glass { border-width: 1px; }
+html:not([data-theme="dark"]):not([data-palette]) .glass {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 24px rgba(40, 60, 140, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* --- En-tête --- */
+#app .brand img { height: 54px; filter: none; }
+#app .top .wordmark { font-size: 30px; text-shadow: none; letter-spacing: -0.6px; }
+@media (max-width: 350px) { #app .brand img { height: 44px; } #app .top .wordmark { font-size: 24px; } }
+.orb { border-width: 1px; }
+.orb svg { stroke-width: 1.7; }
+#app .top .orb { width: 42px; height: 42px; }
+#app .top .orb svg { width: 22px; height: 22px; }
+html:not([data-theme="dark"]):not([data-palette]) .orb {
+  background: rgba(255, 255, 255, 0.78); border-color: var(--edge);
+  box-shadow: 0 1px 4px rgba(40, 60, 140, 0.06);
+}
+.orb-badge { border-width: 1.5px; }
+
+/* --- Page Amis : profil ouvert en haut, puis amis par statut --- */
+#profile-card.glass {
+  background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-radius: 0; overflow: visible; min-height: 0; gap: 16px;
+  padding: 8px 6px 20px; border-bottom: 1px solid var(--sep);
+}
+#profile-card::before, #profile-card::after { display: none; }
+.pc-avatar .ava { padding: 4px; }
+.pc-info h2 { font-size: 24px; margin-bottom: 7px; letter-spacing: -0.3px; }
+.pc-info p { font-size: 14px; margin-top: 7px; }
+.pill { box-shadow: none; padding: 3px 11px 3px 9px; }
+html:not([data-theme="dark"]):not([data-palette]) .ava { background: #fff; box-shadow: 0 1px 5px rgba(40, 60, 140, 0.14); }
+html:not([data-theme="dark"]):not([data-palette]) .pc-avatar .ava { background: #fff; box-shadow: 0 4px 16px rgba(40, 60, 140, 0.13); }
+
+#groups { gap: 20px; margin-top: 18px; }
+:is(#groups, #tab-convs) .group.glass, #groups .group[data-g] {
+  background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-radius: 0; overflow: visible; padding: 0;
+}
+#groups .group-head { background: none; height: auto; padding: 0 6px 4px; gap: 9px; font-size: 16.5px; font-weight: 900; }
+#groups .group-head .led { width: 10px; height: 10px; }
+.g-count { color: var(--muted); font-weight: 700; margin-left: -4px; }
+:is(#groups, #tab-convs) .group-list { background: none; box-shadow: none; margin: 0; border-radius: 0; padding: 0; }
+#tab-convs { padding-top: 14px; }
+
+.row { gap: 14px; min-height: 64px; padding: 8px 6px; border-radius: 16px; }
+.row + .row::before { left: 68px; right: 6px; background: var(--sep); }
+.row .ava { --s: 50px; padding: 2px; }
+.row .led { width: 13px; height: 13px; border-width: 2px; right: 0; bottom: 0; }
+.row-name { font-size: 16px; }
+.row-sub { font-size: 13.5px; margin-top: 2px; }
+.row-time { font-size: 12.5px; font-weight: 600; align-self: flex-start; margin-top: 10px; }
+.row .chev { width: 16px; height: 16px; stroke-width: 2; }
+html:not([data-theme="dark"]):not([data-palette]) .row .chev { stroke: #8a96c4; }
+html:not([data-theme="dark"]):not([data-palette]) .row:active { background: rgba(255, 255, 255, 0.7); }
+.count { box-shadow: none; }
+.empty-card { border-radius: 22px; }
+
+/* --- Barre d'onglets --- */
+.tabbar { height: 64px; border-radius: 32px; padding: 0 16px; }
+.tb { height: 44px; border-radius: 22px; }
+.tb.active {
+  background: linear-gradient(100deg, #a9f7b4 0%, #8ff0d6 45%, #6ee4fb 100%);
+  box-shadow: 0 3px 10px rgba(60, 200, 220, 0.25);
+}
+html:not([data-theme="dark"]):not([data-palette]) .tabbar { background: rgba(255, 255, 255, 0.82); box-shadow: 0 8px 28px rgba(40, 60, 140, 0.10); }
+html:not([data-theme="dark"]):not([data-palette]) .tb.active { color: #1b3f7a; }
+
+/* --- Boutons, champs, puces : moins de brillance --- */
+.btn-primary { background: linear-gradient(100deg, #a9f7b4 0%, #8ff0d6 45%, #6ee4fb 100%); box-shadow: 0 4px 14px rgba(60, 200, 220, 0.25); }
+.btn-ghost { border-width: 1px; }
+html:not([data-theme="dark"]):not([data-palette]) .btn-ghost { background: #fff; border-color: var(--edge); }
+input, select, textarea { border-width: 1px; border-radius: 14px; }
+html:not([data-theme="dark"]):not([data-palette]) :is(input, select, textarea) { background: #fff; border-color: var(--edge); box-shadow: none; }
+.chip { box-shadow: none; }
+html:not([data-theme="dark"]):not([data-palette]) .chip:not(.ok) { background: #fff; border: 1px solid var(--edge); }
+.sheet-panel { border-width: 1px; }
+html:not([data-theme="dark"]):not([data-palette]) .sheet-panel { background: rgba(247, 250, 255, 0.97); }
+html:not([data-theme="dark"]):not([data-palette]) .seg { background: #fff; border-color: var(--edge); box-shadow: none; }
+.seg { border-width: 1px; }
+.seg button[aria-checked="true"] { background: linear-gradient(100deg, #a9f7b4, #6ee4fb); box-shadow: none; }
+
+/* --- Page Profil : mêmes champs, statuts, photo et émojis que le reste --- */
+#tab-profile .form-card.glass {
+  background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding: 6px 4px 0; border-radius: 0;
+}
+#tab-profile label, #tab-profile .field-label { font-size: 13.5px; margin-bottom: 14px; }
+#tab-profile .field-label { margin: 2px 0 8px; }
+html:not([data-theme="dark"]):not([data-palette]) #tab-profile :is(label, .field-label) { color: var(--navy-2); }
+#tab-profile input { margin-top: 7px; padding: 12px 14px; }
+.status-choice { gap: 10px; margin-bottom: 18px; }
+.status-choice button { border-width: 1px; border-radius: 14px; padding: 11px 14px; }
+.status-choice button[aria-pressed="true"] { box-shadow: 0 3px 10px rgba(60, 200, 220, 0.22); border-color: transparent; }
+html:not([data-theme="dark"]):not([data-palette]) .status-choice button:not([aria-pressed="true"]) { background: #fff; border-color: var(--edge); }
+.photo-row { gap: 18px; margin-bottom: 18px; }
+.photo-row .ava { --s: 84px; }
+.emoji-grid { gap: 6px; margin-bottom: 18px; }
+.emoji-grid button { border-radius: 12px; font-size: 21px; }
+html:not([data-theme="dark"]):not([data-palette]) .emoji-grid button { background: #fff; border: 1px solid var(--edge); }
+html:not([data-theme="dark"]):not([data-palette]) .emoji-grid button[aria-pressed="true"] { border-color: transparent; }
+
+/* --- Conversation : en-tête et saisie plus légers --- */
+.chat-head { margin: calc(env(safe-area-inset-top) + 6px) 10px 0; padding: 7px 14px 7px 7px; border-radius: 26px; gap: 11px; }
+.chat-head .ava { --s: 44px; padding: 2px; }
+.chat-head .led { width: 13px; height: 13px; border-width: 2px; right: 0; bottom: 0; }
+.chat-id .name { font-size: 17px; }
+.chat-id .sub { font-weight: 600; }
+.messages { padding: 14px 12px; gap: 7px; }
+.day { font-weight: 700; padding: 3px 12px; }
+html:not([data-theme="dark"]):not([data-palette]) .day { background: rgba(255, 255, 255, 0.75); border: 1px solid var(--edge); }
+.composer { margin: 0 10px calc(env(safe-area-inset-bottom) + 8px); padding: 6px; border-radius: 28px; gap: 7px; }
+.msg-input { border-width: 1px; }
+html:not([data-theme="dark"]):not([data-palette]) .msg-input { background: #fff; border-color: var(--edge); box-shadow: none; }
+.wizz { box-shadow: none; background: linear-gradient(100deg, #e3f7ff, #c3eaff); }
+.send-btn { box-shadow: 0 2px 8px rgba(40, 150, 255, 0.18); background: linear-gradient(120deg, #eafbff, #c3eaff); }
+html:not([data-theme="dark"]):not([data-palette]) .composer #plus-btn { background: #fff; }
+
+/* Bulles : reçues claires, envoyées vert-cyan discret, sans reflet brillant */
+.msg.bub::before { display: none; }
+.msg.bub .txt { font-weight: 600; }
+.msg.bub { padding: 8px 15px 6px; }
+html:not([data-theme="dark"]):not([data-palette]) .msg.bub {
+  --bub: rgba(255, 255, 255, 0.94); --tail: rgba(255, 255, 255, 0.94); --edge: rgba(255, 255, 255, 1);
+  background: var(--bub); color: #17245e;
+  box-shadow: 0 2px 10px rgba(40, 60, 140, 0.08);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:not([data-theme="dark"]):not([data-palette]) .msg.bub.me {
+  --bub: linear-gradient(120deg, #d6faea 0%, #c8f0fb 100%); --tail: #c8f0fb; --edge: rgba(255, 255, 255, 0.9);
+}
+html:not([data-theme="dark"]):not([data-palette]) .msg.bub .meta { color: rgba(23, 36, 94, 0.48); }
+html:not([data-theme="dark"]):not([data-palette]) .wink-card { box-shadow: 0 2px 10px rgba(40, 60, 140, 0.08); }
+
+/* Coches fines à côté de l'heure : ✓ envoyé, ✓✓ reçu (gris), ✓✓ lu (bleu) */
+.tick { display: inline-flex; height: 10px; width: 16px; margin-left: 1px; color: inherit; opacity: .85; }
+.tick[data-st="sent"] { width: 11px; }
+.tick svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tick[data-st="read"] { color: var(--tick-read); opacity: 1; }
+.msg.bub .meta .tick { height: 10px; }
