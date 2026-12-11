@@ -1578,3 +1578,11 @@ function startDemo() {
   contacts = list.map((profile) => ({ profile, status: 'accepted', requester: me.id }));
   showApp();
 }
+
+// Liquid Glass : rebond « goutte » quand on relâche un bouton rond, Wizz ou Envoyer
+document.addEventListener('pointerup', e => {
+  const b = e.target.closest?.('.orb, #wizz-btn, .send-btn');
+  if (!b) return;
+  b.classList.remove('lg-pop'); void b.offsetWidth; b.classList.add('lg-pop');
+  setTimeout(() => b.classList.remove('lg-pop'), 800);
+}, { passive: true });
