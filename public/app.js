@@ -508,6 +508,13 @@ let currentTab = 'friends';
 function switchTab(t) {
   currentTab = t;
   for (const b of document.querySelectorAll('.tb')) b.classList.toggle('active', b.dataset.tab === t);
+  // Lentille de verre : glisse jusqu'à l'onglet choisi, avec un petit étirement liquide.
+  const bar = document.querySelector('.tabbar'), i = ['friends', 'convs', 'profile'].indexOf(t);
+  if (bar.style.getPropertyValue('--i') !== String(i)) {
+    const lens = bar.querySelector('.tb-lens');
+    if (bar.style.getPropertyValue('--i')) { lens.classList.remove('travel'); void lens.offsetWidth; lens.classList.add('travel'); }
+    bar.style.setProperty('--i', i);
+  }
   for (const id of ['friends', 'convs', 'profile']) $(`tab-${id}`).classList.toggle('hidden', id !== t);
   if (t === 'convs') loadConversations();
   scrollTo(0, 0);
