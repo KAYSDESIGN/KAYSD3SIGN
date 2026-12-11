@@ -1257,3 +1257,48 @@ html:not([data-theme="dark"]):not([data-palette]) .tabbar.glass { box-shadow:
     0 0 0 0.5px rgba(30, 45, 106, 0.10), 0 10px 30px rgba(30, 50, 120, 0.12), 0 1px 3px rgba(30, 50, 120, 0.08),
     inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(255, 255, 255, 0.6), inset 0 0 14px rgba(255, 255, 255, 0.35); }
 [data-theme="dark"] .tabbar::after { opacity: .45; }
+
+/* --- Liquid Glass plus marqué, changement d'onglet plus lent (déc. 2026) --- */
+:root { --lg-rim: 1; --lg-rim2: 0.7; }
+:root[data-theme="dark"] { --lg-rim: 0.55; --lg-rim2: 0.24; }
+.tabbar::before { padding: 2px; }
+html:not([data-theme="dark"]):not([data-palette]) .tabbar {
+  background: linear-gradient(180deg, rgba(255,255,255,0.36), rgba(255,255,255,0.16));
+  -webkit-backdrop-filter: blur(18px) saturate(2.1) brightness(1.06); backdrop-filter: blur(18px) saturate(2.1) brightness(1.06);
+}
+html:not([data-theme="dark"]):not([data-palette]) .tabbar.glass { box-shadow:
+    0 0 0 0.5px rgba(30, 45, 106, 0.12), 0 14px 36px rgba(30, 50, 120, 0.16), 0 2px 5px rgba(30, 50, 120, 0.10),
+    inset 0 2px 2px rgba(255, 255, 255, 1), inset 0 -2px 2px rgba(255, 255, 255, 0.75),
+    inset 4px 0 10px rgba(255, 255, 255, 0.45), inset -4px 0 10px rgba(255, 255, 255, 0.45), inset 0 0 20px rgba(255, 255, 255, 0.4); }
+
+/* trajet lent avec petit rebond à l'arrivée */
+.tb-lens { transition: transform .9s cubic-bezier(.25, 1.25, .4, 1); }
+.tb .tb-ico { transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
+.tb.active .tb-ico { transform: scale(1.16); }
+.tb-lens.travel::before, .tb-lens.travel::after { animation: lg-stretch2 .9s cubic-bezier(.3, .7, .4, 1); }
+@keyframes lg-stretch2 {
+  0% { transform: scale(1, 1); }
+  22% { transform: scale(1.38, .76); }
+  50% { transform: scale(1.18, .88); }
+  72% { transform: scale(.9, 1.1); }
+  88% { transform: scale(1.04, .97); }
+  100% { transform: scale(1, 1); }
+}
+/* lentille : verre plus épais, bords lumineux, reflet et éclat plus forts */
+.tb-lens::before {
+  opacity: .92;
+  background:
+    radial-gradient(30% 40% at 86% 82%, rgba(255,255,255,0.65), rgba(255,255,255,0) 70%),
+    radial-gradient(120% 90% at 50% 125%, rgba(255,255,255,0.6), rgba(255,255,255,0) 60%),
+    radial-gradient(60% 70% at 28% 8%, rgba(255,255,255,0.85), rgba(255,255,255,0) 65%),
+    var(--lg-tint);
+  box-shadow:
+    0 12px 26px rgba(40, 170, 210, 0.38), 0 3px 6px rgba(30, 60, 120, 0.16),
+    inset 0 0 0 1.5px rgba(255,255,255,0.7),
+    inset 0 3px 2px rgba(255,255,255,1), inset 0 -4px 6px rgba(255,255,255,0.7),
+    inset 7px 0 10px rgba(255,255,255,0.45), inset -7px 0 10px rgba(255,255,255,0.45),
+    inset 0 -10px 16px rgba(30, 150, 200, 0.3);
+}
+.tb-lens::after { opacity: 1; background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0)); }
+[data-theme="dark"] .tb-lens::before { box-shadow: 0 10px 26px rgba(40, 200, 220, 0.4), inset 0 0 0 1.5px rgba(255,255,255,0.45), inset 0 3px 2px rgba(255,255,255,0.85), inset 0 -4px 6px rgba(255,255,255,0.5), inset 0 -10px 16px rgba(20, 120, 180, 0.32); }
+@media (prefers-reduced-motion: reduce) { .tb-lens.travel::before, .tb-lens.travel::after { animation: none; } }
