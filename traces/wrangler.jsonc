@@ -1,0 +1,8 @@
+// Déploiement Cloudflare de Traces, séparé de Wizbo.
+// Avant chaque déploiement : python3 build-worker.py
+{
+  "name": "traces",
+  "main": "deploy/worker.js",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": true
+}

@@ -31,3 +31,12 @@ Ajouter `#menu` à l'adresse pour revenir au menu des enquêtes au démarrage.
 7. Ajouter `<script src="cases/mon-enquete.js"></script>` dans `index.html` (et dans `sw.js`).
 
 La progression est enregistrée dans le `localStorage` de l'appareil, sous la clé `traces:<id>`.
+
+## Mettre en ligne (Cloudflare, séparé de Wizbo)
+Adresse : https://traces.homehub-28saz.workers.dev
+```bash
+cd traces
+python3 build-worker.py                 # intègre tous les fichiers dans deploy/worker.js
+npx wrangler@4 deploy                   # projet Cloudflare « traces »
+```
+Après une modification, changer aussi `CACHE` dans `sw.js` (ex. `traces-v2`) pour que les iPhone ayant installé le jeu récupèrent la nouvelle version.
