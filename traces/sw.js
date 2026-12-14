@@ -1,6 +1,7 @@
 // Traces : met le jeu en cache pour qu'il fonctionne hors connexion une fois installé.
-const CACHE = 'traces-v1';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'cases/nora.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'traces-v2';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'cases/nora.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  ...['cat', 'carrier', 'polaroid', 'cups', 'poster', 'brunch', 'seine', 'sketch', 'mom', 'couple', 'market', 'invite', 'gallery'].map((n) => 'photos/' + n + '.jpg')];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
