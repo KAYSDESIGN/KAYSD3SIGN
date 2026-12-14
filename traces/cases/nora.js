@@ -20,6 +20,7 @@
     battery: 14,
     pin: '1407',
     wallpaper: 'lighthouse',
+    widgets: { next: { t: 'Brunch — Chez Lulu', h: '11:30' }, weather: { city: 'Paris', t: '6°', sky: 'Pluie fine', range: 'Max. 8° Min. 3°' } },
 
     /* ---------- Introduction (messages d'Inès au joueur) ---------- */
     intro: {
@@ -100,6 +101,7 @@
         "Elle avait choisi Inès comme contact d'urgence. Elle savait que les objets trouvés l'appelleraient, elle, et pas Julien.",
         "Trois semaines plus tard, Inès reçoit un message d'un numéro inconnu : une photo du phare de Kerbel, sans un mot. Elle répond : « Pixel va bien. Moi aussi. »"
       ],
+      letter: { key: 'lettre', title: 'Relire la lettre de Nora', missed: 'Lire la lettre que tu n\'avais pas ouverte' },
       help: "Si toi ou quelqu'un que tu connais vit une situation de contrôle ou de violence dans son couple, en France : 3919 (gratuit, anonyme, 24 h/24). En cas de danger immédiat : 17 ou 112."
     },
 
@@ -346,7 +348,7 @@
         { id: 'planb', title: 'Plan B', when: '08/12', lock: { code: 'kerbel2009', key: 'planb', hint: "Indice pour moi : le nom du phare + l'année, attachés, en minuscules." },
           body: "**PLAN B — ne rien oublier**\n\n✓ Parler à quelqu'un → M., le mardi 18h30, Café Ondine\n✓ Un compte à mon seul nom : **Nébula**. Code = la date du départ (JJMMAA)\n✓ Demander à Hugo de me payer sur le nouveau RIB\n✓ Retirer un peu de liquide chaque semaine (200 max, il vérifie)\n✓ Pixel chez Inès, croquettes commandées\n✓ Billet de train pour **Lyon** + hôtel, AVEC LA CARTE COMMUNE → qu'il me cherche là-bas\n✓ Parler à M. uniquement sur **Murmure**. Code : l'année de naissance de maman\n✗ NE PAS couper Localiz avant de partir. Il serait prévenu.\n☐ Laisser le téléphone. Inès saura." },
         { id: 'journal', title: "Ce qu'il dit", when: '04/12', clue: 'journal', body: "On m'a conseillé d'écrire les dates. J'écris.\n\n12 sept. — « Tu n'as pas besoin de voir Clara si souvent. »\n3 oct. — « Ton argent, c'est notre argent. » (il a pris ma carte)\n19 oct. — « Si tu me quittes, je saurai toujours où tu es. »\n2 nov. — Il a lu mes messages pendant que je dormais.\n4 déc. — « Tu étais où quand t'as posté ça ? »" },
-        { id: 'ines', title: 'Pour Inès', when: '11/12', lock: { code: 'mouettes', key: 'lettre', hint: 'Tu sais comment maman nous appelait.' },
+        { id: 'ines', title: 'Pour Inès', when: '11/12', lock: { code: 'mouettes', alts: ['lesmouettes'], key: 'lettre', hint: 'Tu sais comment maman nous appelait.' },
           body: "Inès,\n\nSi tu lis ça, c'est que les objets trouvés t'ont appelée, et pas lui. J'ai fait en sorte que ce soit toi.\n\nJe vais bien. Je suis en sécurité, avec des gens qui m'aident. Je ne pars pas avec quelqu'un : **je pars de quelqu'un.**\n\nDepuis des mois, Julien sait où je suis à chaque minute, il compte mon argent, il choisit qui je vois. Je n'arrivais plus à respirer.\n\nNe lui donne pas ce téléphone. Ne lui dis pas que tu l'as.\n\nJe t'appellerai d'un nouveau numéro dès que ce sera possible. Garde Pixel au chaud.\n\nJe t'aime, ma mouette.\nN." },
         { id: 'idees', title: 'Affiches médiathèque — idées', when: '26/11', body: "Nuit de la lecture : thème « la nuit des phares »\n- une bibliothèque-phare au bord de la mer\n- les livres comme des fenêtres allumées\n- bleu nuit + jaune de lampe\nRendu : vendredi 11/12" },
         { id: 'wifi', title: 'Codes', when: '02/10', body: "Wifi atelier : cobalt-2024\nDigicode atelier : 4B72\nDigicode Inès : 1985A\nNetflix : demander à Julien (il a changé le mot de passe)" },
@@ -402,7 +404,7 @@
       ], favs: ['Lait d\'avoine', 'Croquettes Pixel', 'Café en grains', 'Citrons bio'] },
 
       /* ---------------- LOCALIZ ---------------- */
-      localiz: { name: 'Localiz', type: 'locator', clue: 'localiz', with: 'Julien Mercier', since: '3 mars 2026', last: "aujourd'hui, 09:47", week: [['L', 8], ['M', 19], ['M', 11], ['J', 14], ['V', 47], ['S', 38], ['D', 6]] },
+      localiz: { name: 'Localiz', type: 'locator', clue: 'localiz', where: 'Montreuil', stopNote: 'Dans le Plan B, Nora avait écrit de ne surtout pas le couper. Mieux vaut ne rien toucher.', with: 'Julien Mercier', since: '3 mars 2026', last: "aujourd'hui, 09:47", week: [['L', 8], ['M', 19], ['M', 11], ['J', 14], ['V', 47], ['S', 38], ['D', 6]] },
 
       /* ---------------- MÉTÉO ---------------- */
       meteo: { name: 'Météo', type: 'weather', cities: [
@@ -442,7 +444,7 @@
         ] },
 
       /* ---------------- RÉGLAGES ---------------- */
-      reglages: { name: 'Réglages', type: 'settings', owner: { name: 'Nora Vidal', sub: 'Identifiant, iCloud+ et achats' }, ice: { name: 'Inès Vidal', rel: 'Sœur', clue: 'ice' } },
+      reglages: { name: 'Réglages', type: 'settings', privacy: 'Localiz : toujours', owner: { name: 'Nora Vidal', sub: 'Identifiant, iCloud+ et achats' }, ice: { name: 'Inès Vidal', rel: 'Sœur', clue: 'ice' } },
 
       carnet: { name: 'Carnet', type: 'notebook' }
     }

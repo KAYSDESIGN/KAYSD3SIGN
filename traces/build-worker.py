@@ -1,8 +1,8 @@
 # Génère deploy/worker.js : un Worker Cloudflare qui sert tous les fichiers du jeu (intégrés).
 import os, json, base64
-FILES = ['index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'cases/nora.js', 'manifest.webmanifest', 'sw.js',
+FILES = ['index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'cases/nora.js', 'cases/collier.js', 'manifest.webmanifest', 'sw.js',
          'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'] + \
-        ['photos/' + f for f in sorted(os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'photos')))]
+        [os.path.relpath(os.path.join(d, f), os.path.dirname(os.path.abspath(__file__))) for d, _, fs in os.walk(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'photos')) for f in sorted(fs)]
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
          '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg'}
 here = os.path.dirname(os.path.abspath(__file__))

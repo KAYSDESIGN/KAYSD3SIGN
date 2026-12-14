@@ -16,6 +16,8 @@ Ajouter `#menu` à l'adresse pour revenir au menu des enquêtes au démarrage.
 | `js/engine.js` | Moteur : verrouillage, accueil, apps, navigation, indices, sauvegarde, conclusion |
 | `js/art.js` | Illustrations SVG : photos, fond d'écran, icônes, carte |
 | `cases/nora.js` | Dossier 01 « Le banc de la gare de Lyon » : histoire, apps, indices, questions |
+| `cases/collier.js` | Dossier 02 « Le collier de Cassis » |
+| `photos/` | Photos fictives (générées) ; un sous-dossier par enquête à partir du dossier 02 |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Installation sur l'écran d'accueil et hors connexion |
 
 ## Ajouter une enquête
@@ -23,11 +25,14 @@ Ajouter `#menu` à l'adresse pour revenir au menu des enquêtes au démarrage.
 2. Remplir les mêmes sections : `intro`, `clues`, `objectives` (coups de pouce), `questions`, `ending`,
    `notifications`, `events`, `home`/`dock` et `apps`.
 3. Chaque app a un `type` géré par le moteur : `messages`, `phone`, `mail`, `photos`, `agenda`, `plans`,
-   `notes`, `social`, `bank`, `shop`, `locator`, `weather`, `settings`, `notebook`.
+   `notes`, `social`, `bank`, `shop`, `locator`, `weather`, `settings`, `locks` (serrures connectées), `notebook`.
+   Les icônes existent pour : messages, phone, mail, photos, album, agenda, plans, notes, lueur, azur, cabas,
+   localiz, meteo, murmure, nebula, key, reglages, carnet (l'id de l'app choisit l'icône).
 4. Un élément devient un indice avec `clue: 'id'` (l'id doit exister dans `clues`).
-5. Un verrou : `lock: { code, key }` sur une app (pavé numérique) ou une note (mot de passe).
+5. Un verrou : `lock: { code, key }` sur une app (pavé numérique, ou mot de passe avec `text: true`) ou une note.
    `key` est ce qui est marqué comme déverrouillé ; un objectif est terminé quand `done` = cette clé.
-6. Nouvelles photos : ajouter une fonction de dessin dans `js/art.js` (`A.monImage = …`) et la citer avec `art: 'monImage'`.
+6. Photos : déposer `photos/mon-enquete/xxx.jpg` (768 × 1024) et la citer avec `art: 'mon-enquete/xxx'`.
+   Fond d'écran photo : `wallpaperImg: 'mon-enquete/xxx'`. Widgets de l'accueil : `widgets`.
 7. Ajouter `<script src="cases/mon-enquete.js"></script>` dans `index.html` (et dans `sw.js`).
 
 La progression est enregistrée dans le `localStorage` de l'appareil, sous la clé `traces:<id>`.

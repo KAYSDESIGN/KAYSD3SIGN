@@ -19,6 +19,8 @@
   function avatar(name, color, size) { return '<span class="av" style="background:' + (color || '#8e8e93') + (size ? ';--s:' + size + 'px' : '') + '">' + esc(initials(name)) + '</span>'; }
   function chevron() { return '<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   function lockGlyph() { return '<svg class="lk" viewBox="0 0 16 20"><rect x="1.5" y="8" width="13" height="11" rx="2.5" fill="currentColor"/><path d="M4.5 8V5.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="currentColor" stroke-width="2"/></svg>'; }
+  function pic(n) { return ART[n] ? ART[n]() : ART.photo(n); }
+  function wp() { return C && C.wallpaperImg ? '<img src="photos/' + C.wallpaperImg + '.jpg" alt="">' : ART.wallpaper(); }
   function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
 
   /* ---------------- Sauvegarde ---------------- */
@@ -92,7 +94,7 @@
           '<div class="t-btns"><button class="btn primary" data-start="' + c.id + '">' + (st && st.started ? 'Reprendre l\'enquête' : 'Ouvrir le dossier') + '</button>' +
           (st && st.started ? '<button class="btn ghost" data-reset="' + c.id + '">Recommencer</button>' : '') + '</div></article>';
       }).join('') +
-      '<article class="t-case soon"><small>Dossier 02</small><h2>Bientôt</h2><p>D\'autres téléphones attendent d\'être ouverts.</p></article></div>' +
+      '<article class="t-case soon"><small>Dossier ' + String(CASES.length + 1).padStart(2, '0') + '</small><h2>Bientôt</h2><p>D\'autres téléphones attendent d\'être ouverts.</p></article></div>' +
       '<button class="t-how" data-how>Comment jouer</button></div>';
     show('title');
   }
@@ -111,6 +113,7 @@
   function startCase(id, reset) {
     C = CASES.filter(function (c) { return c.id === id; })[0];
     S = (!reset && load(id)) || fresh();
+    ART.setAgenda(C.today.short.split(' ')[0].toUpperCase(), C.today.short.split(' ')[1]);
     if (reset) save();
     if (!S.started) return playStory();
     showLock();
@@ -118,7 +121,7 @@
 
   function playStory() {
     var st = $('#story'), i = 0;
-    st.innerHTML = '<header><span class="av" style="background:#e0679a">I</span><div><b>' + esc(C.intro.from) + '</b><small>maintenant</small></div></header><div class="s-msgs"></div><footer><button class="btn primary" data-take hidden>Prendre le téléphone</button></footer>';
+    st.innerHTML = '<header>' + avatar(C.intro.from, C.intro.color || '#e0679a') + '<div><b>' + esc(C.intro.from) + '</b><small>maintenant</small></div></header><div class="s-msgs"></div><footer><button class="btn primary" data-take hidden>Prendre le téléphone</button></footer>';
     show('story');
     var box = $('.s-msgs', st);
     function next() {
@@ -136,7 +139,7 @@
   /* ---------------- Écran verrouillé ---------------- */
   function showLock() {
     var l = $('#lock');
-    l.innerHTML = '<div class="wp">' + ART.wallpaper() + '</div>' +
+    l.innerHTML = '<div class="wp">' + wp() + '</div>' +
       '<div class="l-top"><p class="l-date">' + esc(C.today.label) + '</p><p class="l-time" data-clock>' + now() + '</p></div>' +
       '<div class="l-notifs">' + C.notifications.map(function (n) {
         return '<div class="notif"><span class="ic">' + ART.icon(n.app) + '</span><div><b>' + esc(n.title) + '</b><p>' + esc(n.text) + '</p></div><small>' + esc(n.time) + '</small></div>';
@@ -189,7 +192,7 @@
   function askPin() {
     var l = $('#lock');
     var pad = pinPad({ len: C.pin.length, title: 'Saisis le code', sub: 'Téléphone de ' + C.owner, cancel: function () { pad.remove(); l.classList.remove('pinning'); },
-      hint: 'Inès t\'a donné le code : ' + C.pin,
+      hint: C.intro.from + ' t\'a donné le code : ' + C.pin,
       check: function (c) { return c === C.pin; },
       done: function () { setTimeout(function () { l.classList.add('opening'); setTimeout(function () { l.classList.remove('opening', 'pinning'); openHome(); }, 420); }, 150); } });
     l.appendChild(pad); l.classList.add('pinning'); keyTarget = pad;
@@ -204,9 +207,9 @@
       var a = C.apps[id];
       return '<button class="tile" data-open="' + id + '"><span class="ic">' + ART.icon(id) + '<b class="badge" data-badge="' + id + '"></b></span><span class="nm">' + esc(a.name) + '</span></button>';
     };
-    h.innerHTML = '<div class="wp">' + ART.wallpaper() + '</div>' +
-      '<div class="widgets"><div class="wg wg-date" data-open="agenda"><small>' + esc(C.today.label.split(' ')[0]) + '</small><b>' + esc(C.today.label.split(' ')[1]) + '</b><p>Brunch — Chez Lulu<br><span>11:30</span></p></div>' +
-      '<div class="wg wg-meteo" data-open="meteo"><small>Paris</small><b>6°</b><p>Pluie fine<br><span>Max. 8° Min. 3°</span></p></div></div>' +
+    h.innerHTML = '<div class="wp">' + wp() + '</div>' +
+      '<div class="widgets"><div class="wg wg-date" data-open="agenda"><small>' + esc(C.today.label.split(' ')[0]) + '</small><b>' + esc(C.today.label.split(' ')[1]) + '</b><p>' + esc(C.widgets.next.t) + '<br><span>' + esc(C.widgets.next.h) + '</span></p></div>' +
+      '<div class="wg wg-meteo" data-open="meteo"><small>' + esc(C.widgets.weather.city) + '</small><b>' + esc(C.widgets.weather.t) + '</b><p>' + esc(C.widgets.weather.sky) + '<br><span>' + esc(C.widgets.weather.range) + '</span></p></div></div>' +
       '<div class="grid">' + C.home.map(tile).join('') + '</div>' +
       '<div class="dock">' + C.dock.map(tile).join('') + '</div>';
     show('home');
@@ -249,7 +252,7 @@
     el.style.transformOrigin = (r.left + r.width / 2 - s.left) + 'px ' + (r.top + r.height / 2 - s.top) + 'px';
     $('#apps').appendChild(el);
     cur = { id: id, def: def, el: el, stack: [] };
-    if (def.lock && !S.unlocked[def.lock.key]) push(pinView(def));
+    if (def.lock && !S.unlocked[def.lock.key]) push(def.lock.text ? appTextLock(def) : pinView(def));
     else push(R[def.type](def, id));
     void el.offsetWidth;
     el.classList.add('open');
@@ -377,7 +380,7 @@
           var me = m.from === 'me', who = me ? 'me' : 'them';
           var label = (!me && m.from !== 'them' && m.from !== lastFrom) ? '<small class="who">' + esc(m.from) + '</small>' : '';
           lastFrom = m.from;
-          var body = m.img ? '<button class="bub-img" data-a="photo" data-arg="' + m.img + '">' + ART[photoArt(m.img)]() + '</button>' : '';
+          var body = m.img ? '<button class="bub-img" data-a="photo" data-arg="' + m.img + '">' + pic(photoArt(m.img)) + '</button>' : '';
           return label + '<div class="bub ' + who + (m.clue ? ' key' : '') + '">' + body + fmt(m.t) + '<time>' + esc(m.h) + '</time></div>' + (m.clue ? '<div class="clue-row ' + who + '">' + clueBtn(m.clue) + '</div>' : '');
         }).join('') + '</div>';
       },
@@ -437,21 +440,21 @@
     return { title: '', cls: 'mail-view',
       render: function () {
         var t = m.ticket;
-        return '<h2 class="m-subj">' + esc(m.subj) + '</h2><div class="m-from">' + avatar(m.from.replace('À : ', ''), '#8e8e93', 40) + '<div><b>' + esc(m.from) + '</b><small>À : Nora Vidal · ' + esc(m.when) + '</small></div></div>' +
+        return '<h2 class="m-subj">' + esc(m.subj) + '</h2><div class="m-from">' + avatar(m.from.replace('À : ', ''), '#8e8e93', 40) + '<div><b>' + esc(m.from) + '</b><small>À : ' + esc(C.apps.reglages.owner.name) + ' · ' + esc(m.when) + '</small></div></div>' +
           (t ? '<div class="ticket' + (t.bus ? ' bus' : '') + '"><div><small>Départ</small><b>' + esc(t.a) + '</b></div><span class="tk-line"></span><div><small>Arrivée</small><b>' + esc(t.b) + '</b></div><p>' + esc(t.d) + '<br>' + esc(t.x) + '</p></div>' : '') +
           '<div class="m-body">' + fmt(m.body) + '</div>' +
           (m.quote ? '<blockquote>' + fmt(m.quote) + '</blockquote>' : '') +
-          (m.img ? '<button class="m-img" data-a="photo" data-arg="' + m.img + '">' + ART[photoArt(m.img)]() + '</button>' : '') +
+          (m.img ? '<button class="m-img" data-a="photo" data-arg="' + m.img + '">' + pic(photoArt(m.img)) + '</button>' : '') +
           (m.clue ? '<div class="m-clue">' + clueBtn(m.clue) + '</div>' : '');
       }, on: { photo: openPhoto } };
   }
 
   /* ---------- Photos ---------- */
   R.photos = function (def) {
-    return { title: 'Photothèque', large: true, cls: 'photos',
+    return { title: def.title || 'Photothèque', large: true, cls: 'photos',
       render: function () {
-        return '<p class="ph-count">' + def.items.length + ' photos</p><div class="ph-grid">' + def.items.map(function (p, i) {
-          return '<button data-a="open" data-arg="' + i + '">' + ART[p.art]() + '</button>';
+        return '<p class="ph-count">' + esc(def.sub || def.items.length + ' photos') + '</p><div class="ph-grid">' + def.items.map(function (p, i) {
+          return '<button data-a="open" data-arg="' + i + '">' + pic(p.art) + '</button>';
         }).join('') + '</div>';
       },
       on: { open: function (i) { push(viewer(def.items, +i)); } } };
@@ -471,7 +474,7 @@
     return { title: '', cls: 'viewer', backLabel: 'Photos',
       right: '<span class="pv-n">' + (items.length > 1 ? '' : '') + '</span>',
       render: function () {
-        return '<div class="pv-strip">' + items.map(function (p) { return '<figure>' + ART[p.art]().replace('xMidYMid slice', 'xMidYMid meet') + '</figure>'; }).join('') + '</div>' +
+        return '<div class="pv-strip">' + items.map(function (p) { return '<figure>' + pic(p.art).replace('xMidYMid slice', 'xMidYMid meet') + '</figure>'; }).join('') + '</div>' +
           (items.length > 1 ? '<div class="pv-nav"><button data-a="prev" aria-label="Photo précédente">‹</button><button data-a="next" aria-label="Photo suivante">›</button></div>' : '') +
           '<div class="pv-m">' + meta() + '</div>';
       },
@@ -550,7 +553,7 @@
         }).join('');
         if (tab === 'search') body = '<h3 class="sect">Recherches récentes</h3><ul class="rows">' + def.searches.map(function (s) { return '<li><span class="pl-ic">⌕</span><div class="r-main"><b>' + esc(s) + '</b></div></li>'; }).join('') + '</ul>' +
           (def.searchClue ? '<div class="m-clue">' + clueBtn(def.searchClue) + '</div>' : '');
-        return '<div class="map">' + ART.map(def.places, active) + '</div>' +
+        return '<div class="map">' + ART.map(def.places, active, def.water) + '</div>' +
           '<div class="map-sheet"><i class="grab"></i>' +
           (p ? '<div class="pl-card"><b>' + esc(p.name) + '</b><p>' + esc(p.sub) + '</p></div>' : '') +
           '<div class="seg">' + [['fav', 'Favoris'], ['hist', 'Historique'], ['search', 'Recherches']].map(function (t) { return '<button data-a="tab" data-arg="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' + body + '</div>';
@@ -580,25 +583,25 @@
     return { title: '', backLabel: 'Notes', cls: 'note-view',
       render: function () { return '<small class="n-date">' + esc(n.when) + '/2026</small><h2>' + esc(n.title) + '</h2><div class="n-body">' + fmt(n.body) + '</div>' + (n.clue ? '<div class="m-clue">' + clueBtn(n.clue) + '</div>' : ''); } };
   }
-  function noteLock(n) {
-    return { title: '', backLabel: 'Notes', cls: 'note-lock',
+  /* Verrou par mot de passe (notes, albums…) */
+  function textLock(o) {
+    // o : { back, cls, h2, sub, lock, btn, onOk }
+    return { title: '', backLabel: o.back, cls: 'note-lock ' + (o.cls || ''),
       render: function () {
-        return '<div class="nl">' + lockGlyph() + '<h2>Cette note est verrouillée</h2><p>Saisis le mot de passe des notes pour afficher « ' + esc(n.title) + ' ».</p>' +
-          '<p class="nl-hint">Indice : ' + esc(n.lock.hint) + '</p>' +
-          '<form data-form><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Mot de passe" aria-label="Mot de passe"><button class="btn primary">Afficher la note</button></form><p class="nl-err" hidden>Mot de passe incorrect.</p></div>';
+        return '<div class="nl">' + lockGlyph() + '<h2>' + esc(o.h2) + '</h2><p>' + esc(o.sub) + '</p>' +
+          '<p class="nl-hint">Indice : ' + esc(o.lock.hint) + '</p>' +
+          '<form data-form><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Mot de passe" aria-label="Mot de passe"><button class="btn primary">' + esc(o.btn) + '</button></form><p class="nl-err" hidden>Mot de passe incorrect.</p></div>';
       },
       after: function (el) {
         var f = el.querySelector('[data-form]');
+        var norm = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s\-_.']/g, ''); };
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          var v = f.querySelector('input').value.toLowerCase().replace(/[\s\-_.']/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '');
-          var ok = n.lock.code.toLowerCase();
-          if (v === ok || (ok === 'mouettes' && v === 'lesmouettes')) {
-            S.unlocked[n.lock.key] = true; save();
-            addClue(n.lock.key, true);
-            toast('Note déverrouillée · ajoutée au carnet');
-            fire('unlock:' + n.lock.key);
-            replaceTop(noteView(n));
+          var v = norm(f.querySelector('input').value);
+          if ([o.lock.code].concat(o.lock.alts || []).map(norm).indexOf(v) >= 0) {
+            S.unlocked[o.lock.key] = true; save();
+            o.onOk();
+            fire('unlock:' + o.lock.key);
           } else {
             var err = el.querySelector('.nl-err'); err.hidden = false; f.classList.add('bad'); vib(200);
             setTimeout(function () { f.classList.remove('bad'); }, 450);
@@ -606,13 +609,21 @@
         });
       } };
   }
+  function noteLock(n) {
+    return textLock({ back: 'Notes', h2: 'Cette note est verrouillée', sub: 'Saisis le mot de passe des notes pour afficher « ' + n.title + ' ».', lock: n.lock, btn: 'Afficher la note',
+      onOk: function () { addClue(n.lock.key, true); toast('Note déverrouillée · ajoutée au carnet'); replaceTop(noteView(n)); } });
+  }
+  function appTextLock(def) {
+    return textLock({ cls: 'app-lock', h2: def.lock.title || def.name, sub: def.lock.sub || '', lock: def.lock, btn: def.lock.btn || 'Ouvrir',
+      onOk: function () { if (C.clues[def.lock.key]) addClue(def.lock.key, true); toast(def.name + ' déverrouillé'); replaceTop(R[def.type](def, cur.id)); } });
+  }
 
   /* ---------- Réseau social (Lueur) ---------- */
   R.social = function (def) {
     var tab = 'feed';
     function post(p, who, color) {
       return '<article class="post"><header>' + avatar(who, color, 32) + '<b>' + esc(who) + '</b><small>' + esc(p.when) + '</small></header>' +
-        '<div class="p-img">' + ART[p.art]() + '</div>' +
+        '<div class="p-img">' + pic(p.art) + '</div>' +
         '<div class="p-act"><span>♡</span><span>◯</span><span>➤</span></div><p class="p-likes">' + p.likes + ' j\'aime</p>' +
         '<p class="p-txt"><b>' + esc(who) + '</b> ' + esc(p.text) + '</p>' +
         (p.comments.length ? '<ul class="p-com">' + p.comments.map(function (c) { return '<li><b>' + esc(c[0]) + '</b> ' + esc(c[1]) + '</li>'; }).join('') + '</ul>' : '') + '</article>';
@@ -676,7 +687,7 @@
     var max = Math.max.apply(null, def.week.map(function (w) { return w[1]; }));
     return { title: 'Localiz', cls: 'locator',
       render: function () {
-        return '<div class="lz-radar"><i></i><i></i><i></i><span class="lz-dot"></span><p>Position partagée : <b>Montreuil</b></p></div>' +
+        return '<div class="lz-radar"><i></i><i></i><i></i><span class="lz-dot"></span><p>Position partagée : <b>' + esc(def.where) + '</b></p></div>' +
           '<div class="lz-card"><div class="lz-row">' + avatar(def.with, '#5b6cff', 44) + '<div><b>' + esc(def.with) + '</b><p>voit votre position</p></div><span class="lz-live">EN DIRECT</span></div>' +
           '<dl><dt>Mode</dt><dd>Permanent</dd><dt>Depuis le</dt><dd>' + esc(def.since) + '</dd><dt>Dernière consultation</dt><dd>' + esc(def.last) + '</dd></dl></div>' +
           '<h3 class="sect">Consultations de votre position · cette semaine</h3><div class="lz-bars">' + def.week.map(function (w) {
@@ -686,8 +697,30 @@
           '<button class="btn danger wide" data-a="stop">Arrêter le partage</button>';
       },
       on: { stop: function () {
-        sheet('<h3>Arrêter le partage ?</h3><p>' + esc(def.with) + ' recevra immédiatement une notification.</p><p class="muted">Dans le Plan B, Nora avait écrit de ne surtout pas le couper. Mieux vaut ne rien toucher.</p>', [{ label: 'Ne rien toucher' }]);
+        sheet('<h3>Arrêter le partage ?</h3><p>' + esc(def.with) + ' recevra immédiatement une notification.</p><p class="muted">' + esc(def.stopNote) + '</p>', [{ label: 'Ne rien toucher' }]);
       } } };
+  };
+
+  /* ---------- Serrures connectées (Kéy) ---------- */
+  R.locks = function (def) {
+    var tab = 'log';
+    return { title: def.name, cls: 'locks',
+      render: function () {
+        var body = '';
+        if (tab === 'doors') body = '<ul class="rows card">' + def.doors.map(function (d) {
+          return '<li><span class="k-ic' + (d.open ? ' open' : '') + '">' + lockGlyph() + '</span><div class="r-main"><b>' + esc(d.name) + '</b><p>' + esc(d.state) + '</p></div></li>'; }).join('') + '</ul>';
+        if (tab === 'log') body = def.log.map(function (d) {
+          return '<h3 class="sect">' + esc(d.day) + '</h3><ul class="rows card">' + d.items.map(function (it) {
+            return '<li class="' + (it.alert ? 'flag' : '') + '"><small class="k-h">' + esc(it.h) + '</small><div class="r-main"><b>' + esc(it.door) + '</b><p>' + esc(it.who) + '</p>' + (it.clue ? clueBtn(it.clue) : '') + '</div></li>';
+          }).join('') + '</ul>';
+        }).join('');
+        if (tab === 'codes') body = '<ul class="rows card">' + def.codes.map(function (c) {
+          return '<li><div class="r-main"><div class="r-top"><b>' + esc(c.who) + '</b><small>' + esc(c.role) + '</small></div><p>' + esc(c.scope) + '<br>Dernière utilisation : ' + esc(c.last) + '</p>' + (c.clue ? clueBtn(c.clue) : '') + '</div></li>';
+        }).join('') + '</ul>';
+        return '<div class="k-head"><small>Propriété</small><b>' + esc(def.property) + '</b><p>' + esc(def.status) + '</p></div>' +
+          '<div class="seg">' + [['log', 'Journal'], ['doors', 'Portes'], ['codes', 'Codes']].map(function (t) { return '<button data-a="tab" data-arg="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' + body;
+      },
+      on: { tab: function (t, b) { tab = t; refresh(b.closest('.view')); } } };
   };
 
   /* ---------- Météo ---------- */
@@ -710,7 +743,7 @@
         var row = function (ic, color, label, val, act) { return '<li' + (act ? ' data-a="' + act + '"' : '') + '><span class="s-ic" style="background:' + color + '">' + ic + '</span><div class="r-main"><b>' + esc(label) + '</b></div><small>' + esc(val || '') + '</small>' + (act ? chevron() : '') + '</li>'; };
         return '<ul class="rows card"><li class="me">' + avatar(def.owner.name, '#d83d7c', 56) + '<div class="r-main"><b>' + esc(def.owner.name) + '</b><p>' + esc(def.owner.sub) + '</p></div></li></ul>' +
           '<ul class="rows card">' + row('✈', '#ff9f0a', 'Mode avion', 'Non') + row('◉', '#0a84ff', 'Wi-Fi', 'Non connecté') + row('▮', '#30d158', 'Batterie', C.battery + ' %') + '</ul>' +
-          '<ul class="rows card">' + row('SOS', '#ff3b30', 'Contact d\'urgence', def.ice.name, 'ice') + row('◎', '#5e5ce6', 'Confidentialité et localisation', 'Localiz : toujours', null) + row('⌗', '#8e8e93', 'Code', 'Activé') + '</ul>' +
+          '<ul class="rows card">' + row('SOS', '#ff3b30', 'Contact d\'urgence', def.ice.name, 'ice') + row('◎', '#5e5ce6', 'Confidentialité et localisation', def.privacy || 'Toujours', null) + row('⌗', '#8e8e93', 'Code', 'Activé') + '</ul>' +
           '<h3 class="sect">Traces · le jeu</h3><ul class="rows card">' +
           row('＋', '#1e2a3f', 'Installer sur l\'écran d\'accueil', '', 'install') +
           row('↺', '#1e2a3f', 'Recommencer cette enquête', '', 'reset') +
@@ -793,15 +826,16 @@
   function reveal() {
     var f = $('#final'), r = S.result, n = C.questions.length;
     var verdict = r.score === n ? 'Enquête parfaite.' : r.score >= n - 1 ? 'Presque tout juste.' : r.score >= n / 2 ? 'Tu as vu une partie de la vérité.' : 'Le téléphone gardait encore ses secrets.';
-    var letter = C.apps.notes.items.filter(function (x) { return x.lock && x.lock.key === 'lettre'; })[0];
+    var L = C.ending.letter || {}, note = L.key && C.apps.notes.items.filter(function (x) { return x.lock && x.lock.key === L.key; })[0];
+    var letterBody = note ? note.body : L.body, seen = L.key ? S.unlocked[L.key] : true;
     f.innerHTML = '<div class="f-in reveal"><small>Dossier ' + esc(C.number) + ' · ' + r.score + ' / ' + n + '</small><h2>' + esc(verdict) + '</h2>' +
       '<ul class="f-res">' + C.questions.map(function (q, i) {
         var ok = r.ans[i] === q.a;
         return '<li class="' + (ok ? 'ok' : 'ko') + '"><b>' + esc(q.q) + '</b><p>' + (ok ? '' : '<s>' + esc(q.options[r.ans[i]]) + '</s><br>') + esc(q.options[q.a]) + '</p></li>';
       }).join('') + '</ul>' +
       '<h3>' + esc(C.ending.title) + '</h3>' + C.ending.text.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
-      (letter ? '<details class="f-letter"' + (S.unlocked.lettre ? '' : '') + '><summary>' + (S.unlocked.lettre ? 'Relire la lettre de Nora' : 'Lire la lettre que tu n\'avais pas ouverte') + '</summary><div>' + fmt(letter.body) + '</div></details>' : '') +
-      '<p class="f-help">' + esc(C.ending.help) + '</p>' +
+      (letterBody ? '<details class="f-letter"><summary>' + esc(seen ? L.title : L.missed || L.title) + '</summary><div>' + fmt(letterBody) + '</div></details>' : '') +
+      (C.ending.help ? '<p class="f-help">' + esc(C.ending.help) + '</p>' : '') +
       '<button class="btn primary wide" data-close>Retourner au téléphone</button><button class="btn ghost wide" data-menu>Menu des enquêtes</button></div>';
     f.scrollTop = 0;
   }

@@ -55,7 +55,7 @@
   };
 
   /* ---------- Carte (Plans) ---------- */
-  A.map = function (places, active) {
+  A.map = function (places, active, water) {
     var streets = '';
     [[0, 60, 420, 110], [0, 150, 420, 130], [0, 230, 420, 260], [20, 0, 90, 420], [130, 0, 170, 420], [300, 0, 250, 420], [0, 330, 420, 280], [360, 0, 400, 420], [60, 0, 420, 380]]
       .forEach(function (l) { streets += '<path d="M' + l[0] + ' ' + l[1] + 'L' + l[2] + ' ' + l[3] + '" stroke="#3a3f4f" stroke-width="6" stroke-linecap="round"/>'; });
@@ -73,7 +73,7 @@
       '<rect width="420" height="420" fill="#23262f"/>' + small +
       '<rect x="40" y="250" width="60" height="70" rx="10" fill="#26402f"/><rect x="300" y="70" width="70" height="50" rx="10" fill="#26402f"/>' +
       '<path d="M-10 250q80 20 140 60t130 40t170 -40" stroke="#1f4a6e" stroke-width="22" fill="none"/>' +
-      '<text x="70" y="290" font-size="10" fill="#5e8fb8" transform="rotate(14 70 290)">La Seine</text>' +
+      '<text x="70" y="290" font-size="10" fill="#5e8fb8" transform="rotate(14 70 290)">' + (water || 'La Seine') + '</text>' +
       streets + pins + '</svg>';
   };
 
@@ -94,13 +94,15 @@
     murmure: '<path d="M12 4C7.3 4 3.5 7 3.5 10.8c0 2.2 1.3 4.1 3.3 5.4l-.6 3.3 3.5-2.1c.7.1 1.5.2 2.3.2 4.7 0 8.5-3 8.5-6.8S16.7 4 12 4z" fill="#fff"/><rect x="9" y="10" width="6" height="4.5" rx="1" fill="#2d2a3a"/><path d="M10.2 10V8.8a1.8 1.8 0 0 1 3.6 0V10" stroke="#2d2a3a" stroke-width="1.2" fill="none"/>',
     nebula: '<circle cx="12" cy="12" r="5" fill="#fff"/><ellipse cx="12" cy="12" rx="10" ry="3.2" fill="none" stroke="#fff" stroke-width="1.5" transform="rotate(-24 12 12)"/><circle cx="18.5" cy="5.5" r="1" fill="#fff"/>',
     reglages: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="#fff"/>',
+    key: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0" stroke="#fff" stroke-width="2" fill="none"/><circle cx="12" cy="14.6" r="1.4" fill="#2b6a5a"/><path d="M12 15.5v2" stroke="#2b6a5a" stroke-width="1.4"/>',
+    album: '<rect x="4" y="6" width="13" height="11" rx="2" fill="#fff" opacity=".55"/><rect x="7" y="8.5" width="13" height="11" rx="2" fill="#fff"/><path d="M8.5 18l3.5-3.5 2.5 2.5 2-2 2.5 3" stroke="#e06d3c" stroke-width="1.4" fill="none"/><circle cx="16.5" cy="11.5" r="1.2" fill="#e06d3c"/>',
     carnet: '<rect x="5" y="3.5" width="13" height="17" rx="1.6" fill="#f3ead7"/><path d="M8 3.5v17" stroke="#b8945a" stroke-width="1.2"/><circle cx="13.5" cy="11" r="3.4" fill="none" stroke="#1e2a3f" stroke-width="1.6"/><path d="M16 13.6l3.2 3.2" stroke="#1e2a3f" stroke-width="2" stroke-linecap="round"/>'
   };
   var BG = {
     messages: ['#5df273', '#24c138'], phone: ['#5df273', '#24c138'], mail: ['#4fb4ff', '#1a7cf5'], photos: ['#ffffff', '#f2f2f2'],
     agenda: ['#ffffff', '#f2f2f2'], plans: ['#9ad18b', '#5da35d'], notes: ['#ffffff', '#f2f2f2'], lueur: ['#ff8a5b', '#d83d7c'],
     azur: ['#3f8cff', '#1d4fbf'], cabas: ['#ffb340', '#ff7a1a'], localiz: ['#3ad1c7', '#108a8f'], meteo: ['#56a8ff', '#2160d6'],
-    murmure: ['#5a5470', '#2d2a3a'], nebula: ['#9b7bff', '#4b2fc4'], reglages: ['#9a9aa2', '#5c5c66'], carnet: ['#33415c', '#1e2a3f']
+    murmure: ['#5a5470', '#2d2a3a'], key: ['#3fb58f', '#1f6b55'], album: ['#ffb38a', '#e06d3c'], nebula: ['#9b7bff', '#4b2fc4'], reglages: ['#9a9aa2', '#5c5c66'], carnet: ['#33415c', '#1e2a3f']
   };
   A.icon = function (id) {
     var b = BG[id] || ['#888', '#555'];
@@ -108,6 +110,15 @@
     return '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><defs>' + lg(g, b[0], b[1]) + '</defs><rect width="24" height="24" fill="url(#' + g + ')"/>' + (I[id] || '') + '</svg>';
   };
   A.glyph = function (id) { return I[id] || ''; };
+  // Photo quelconque rangée dans photos/ (ex. 'collier/gate')
+  A.photo = function (n) {
+    return '<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="300" height="400" fill="#1c1c1e"/>' +
+      '<image href="photos/' + n + '.jpg" width="300" height="400" preserveAspectRatio="xMidYMid slice"/></svg>';
+  };
+  // Icône Agenda : jour et date de l'enquête en cours
+  A.setAgenda = function (dow, num) {
+    I.agenda = '<text x="12" y="8.6" text-anchor="middle" font-size="5" font-weight="700" fill="#ff3b30" font-family="-apple-system,Helvetica">' + dow + '</text><text x="12" y="19.5" text-anchor="middle" font-size="11" font-weight="300" fill="#111" font-family="-apple-system,Helvetica">' + num + '</text>';
+  };
 
   // Identifiants uniques à chaque rendu (plusieurs SVG coexistent dans la page)
   var n = 0;
@@ -115,6 +126,7 @@
     var f = A[k];
     A[k] = function () {
       var out = f.apply(null, arguments), sfx = '_' + (++n);
+      if (typeof out !== 'string') return out;
       return out.replace(/id="([^"]+)"/g, 'id="$1' + sfx + '"').replace(/url\(#([^)]+)\)/g, 'url(#$1' + sfx + ')');
     };
   });
