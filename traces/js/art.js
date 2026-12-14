@@ -101,13 +101,20 @@
     reglages: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="#fff"/>',
     key: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0" stroke="#fff" stroke-width="2" fill="none"/><circle cx="12" cy="14.6" r="1.4" fill="#2b6a5a"/><path d="M12 15.5v2" stroke="#2b6a5a" stroke-width="1.4"/>',
     album: '<rect x="4" y="6" width="13" height="11" rx="2" fill="#fff" opacity=".55"/><rect x="7" y="8.5" width="13" height="11" rx="2" fill="#fff"/><path d="M8.5 18l3.5-3.5 2.5 2.5 2-2 2.5 3" stroke="#e06d3c" stroke-width="1.4" fill="none"/><circle cx="16.5" cy="11.5" r="1.2" fill="#e06d3c"/>',
+    ames: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="#fff"/><path d="M12 20s-3-2.2-4.6-4.7" stroke="#e8365d" stroke-width="1.2" fill="none" opacity=".5"/>',
+    kripto: '<circle cx="12" cy="12" r="8" fill="#fff"/><path d="M10 7.5v9M12.5 7.5v1.2M12.5 15.3v1.2M9 8.7h4.6a2 2 0 0 1 0 4H9.6h4.6a2 2 0 0 1 0 4H9" stroke="#f08c1a" stroke-width="1.6" fill="none" stroke-linejoin="round"/>',
+    vigil: '<circle cx="12" cy="11" r="7.5" fill="#fff"/><circle cx="12" cy="11" r="4" fill="#1a1a1e"/><circle cx="12" cy="11" r="1.6" fill="#e5483f"/><circle cx="13.2" cy="9.8" r=".7" fill="#fff"/><path d="M9 20h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+    kiwi: '<path d="M4.5 9.5h15M4.5 14.5h15" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M15.5 5.5l4 4M8.5 18.5l-4-4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+    nuage: '<path d="M7 18.5h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4A3.4 3.4 0 0 0 7 18.5z" fill="#fff"/>',
+    labo: '<path d="M9.5 3.5h5M10.3 3.5v5.2L5.6 17.3A2.2 2.2 0 0 0 7.5 20.5h9a2.2 2.2 0 0 0 1.9-3.2l-4.7-8.6V3.5" stroke="#fff" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M7.7 15h8.6l1.4 2.6a1 1 0 0 1-.9 1.4H7.2a1 1 0 0 1-.9-1.4z" fill="#fff"/>',
     carnet: '<rect x="5" y="3.5" width="13" height="17" rx="1.6" fill="#f3ead7"/><path d="M8 3.5v17" stroke="#b8945a" stroke-width="1.2"/><circle cx="13.5" cy="11" r="3.4" fill="none" stroke="#1e2a3f" stroke-width="1.6"/><path d="M16 13.6l3.2 3.2" stroke="#1e2a3f" stroke-width="2" stroke-linecap="round"/>'
   };
   var BG = {
     messages: ['#5df273', '#24c138'], phone: ['#5df273', '#24c138'], mail: ['#4fb4ff', '#1a7cf5'], photos: ['#ffffff', '#f2f2f2'],
     agenda: ['#ffffff', '#f2f2f2'], plans: ['#9ad18b', '#5da35d'], notes: ['#ffffff', '#f2f2f2'], lueur: ['#ff8a5b', '#d83d7c'],
     azur: ['#3f8cff', '#1d4fbf'], cabas: ['#ffb340', '#ff7a1a'], localiz: ['#3ad1c7', '#108a8f'], meteo: ['#56a8ff', '#2160d6'],
-    murmure: ['#5a5470', '#2d2a3a'], key: ['#3fb58f', '#1f6b55'], album: ['#ffb38a', '#e06d3c'], nebula: ['#9b7bff', '#4b2fc4'], reglages: ['#9a9aa2', '#5c5c66'], carnet: ['#33415c', '#1e2a3f']
+    murmure: ['#5a5470', '#2d2a3a'], key: ['#3fb58f', '#1f6b55'], album: ['#ffb38a', '#e06d3c'], nebula: ['#9b7bff', '#4b2fc4'], reglages: ['#9a9aa2', '#5c5c66'],
+    ames: ['#ff7a95', '#e8365d'], kripto: ['#2b2b33', '#111116'], vigil: ['#3a3a40', '#141417'], kiwi: ['#7ed957', '#2f9e44'], nuage: ['#6aa1ff', '#2a5bd7'], labo: ['#c7a77a', '#8a6a3e'], carnet: ['#33415c', '#1e2a3f']
   };
   A.icon = function (id) {
     var b = BG[id] || ['#888', '#555'];

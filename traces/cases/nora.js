@@ -19,6 +19,7 @@
     today: { label: 'dimanche 13 décembre', short: 'Dim. 13 déc.', iso: '2026-12-13' },
     battery: 14,
     pin: '1407',
+    cover: 'seine',
     wallpaper: 'lighthouse',
     widgets: { next: { t: 'Brunch — Chez Lulu', h: '11:30' }, weather: { city: 'Paris', t: '6°', sky: 'Pluie fine', range: 'Max. 8° Min. 3°' } },
 

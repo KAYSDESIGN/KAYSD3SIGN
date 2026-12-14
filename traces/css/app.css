@@ -76,6 +76,9 @@ b { font-weight: 600; }
 .t-case h2 { margin: 4px 0 6px; font: 700 30px/1 var(--disp); }
 .t-case p { margin: 0 0 14px; color: #c3c6dc; font-size: 15px; }
 .t-case.soon { opacity: .5; } .t-case.soon p { margin: 0; }
+.t-case.has-cover { overflow: hidden; padding-top: 0; }
+.t-cover { margin: 0 -18px 14px; height: 120px; overflow: hidden; }
+.t-cover img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
 .t-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .t-btns .primary { flex: 1; }
 .t-how { align-self: center; color: #aab0d6; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
@@ -238,7 +241,7 @@ b { font-weight: 600; }
 .clue.on { background: transparent; border-color: rgba(255, 217, 154, .18); color: rgba(255, 217, 154, .6); }
 .clue-row { display: flex; margin: -2px 0 6px; }
 .clue-row.me { justify-content: flex-end; }
-.m-clue { margin: 14px 18px; }
+.m-clue { margin: 14px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Conversations */
 .threads li { padding-left: 10px; }
@@ -418,7 +421,7 @@ blockquote { margin: 0; padding: 4px 0 4px 12px; border-left: 3px solid #3a3a3c;
 .tx .r-top b { font-size: 14.5px; }
 .tx .pos { color: #30d158; }
 .tx li.flag { background: rgba(255, 217, 154, .04); }
-.nb .b-card { background: radial-gradient(120% 120% at 100% 0, #b9a2ff, #4b2fc4 45%, #130c33); }
+.nb .b-card { background: radial-gradient(120% 120% at 100% 0, color-mix(in srgb, var(--c) 55%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 18%, #000)); }
 
 /* Cabas */
 .sh-ic { width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 122, 26, .15); display: grid; place-items: center; flex: none; }
@@ -466,6 +469,24 @@ blockquote { margin: 0; padding: 4px 0 4px 12px; border-left: 3px solid #3a3a3c;
 .k-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #1f3a32; color: #8fcfbb; flex: none; }
 .k-ic.open { background: rgba(255, 159, 10, .2); color: #ff9f0a; }
 .locks li.flag { background: rgba(255, 159, 10, .07); }
+.k-still { display: block; position: relative; width: 100%; max-width: 260px; aspect-ratio: 4 / 3; margin: 8px 0 2px; border-radius: 10px; overflow: hidden; background: #000; }
+.k-still svg { width: 100%; height: 100%; display: block; }
+.k-still i { position: absolute; left: 8px; top: 6px; font: 600 11px/1 ui-monospace, Menlo, monospace; font-style: normal; color: #fff; background: rgba(0,0,0,.55); padding: 3px 5px; border-radius: 4px; }
+.k-still::after { content: ''; position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: #ff453a; }
+/* Vigil (caméra) */
+.locks.th-vigil { --bg: #0d0d0f; }
+.th-vigil .nav { background: rgba(13, 13, 15, .9); }
+.th-vigil .k-head { background: linear-gradient(135deg, #3a3a40, #17171a); }
+.th-vigil .rows.card { background: #1b1b1f; }
+.th-vigil .seg button.on { background: #e5483f; }
+.th-vigil .k-h, .th-vigil .k-ic { color: #ff9b95; } .th-vigil .k-ic { background: #2c1c1c; }
+/* Nuage (stockage en ligne) */
+.locks.th-nuage { --bg: #0a1020; }
+.th-nuage .nav { background: rgba(10, 16, 32, .9); }
+.th-nuage .k-head { background: linear-gradient(135deg, #3d7bff, #1c3a8a); }
+.th-nuage .rows.card { background: #131c33; }
+.th-nuage .seg button.on { background: #3d7bff; }
+.th-nuage .k-h, .th-nuage .k-ic { color: #9dbbff; } .th-nuage .k-ic { background: #1c2a4d; }
 .view.app-lock .vb { background: radial-gradient(80% 60% at 50% 30%, #3a2a24, #120c0a); }
 
 /* Météo */
@@ -539,3 +560,4 @@ fieldset button.on { background: var(--gold); color: #141826; border-color: var(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+.p-clue { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }

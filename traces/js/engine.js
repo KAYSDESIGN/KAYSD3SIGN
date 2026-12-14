@@ -50,6 +50,7 @@
     return true;
   }
   function clueBtn(id) {
+    if (Array.isArray(id)) return id.map(function (x) { return clueBtn(x); }).join('');
     if (!id || !C.clues[id]) return '';
     var on = hasClue(id);
     return '<button class="clue' + (on ? ' on' : '') + '" data-clue="' + id + '"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>' + (on ? 'Dans le carnet' : 'Noter l\'indice') + '</span></button>';
@@ -91,11 +92,12 @@
   function renderTitle() {
     $('#title').innerHTML =
       '<div class="t-bg">' + ART.wallpaper() + '</div>' +
-      '<div class="t-in"><div class="t-head"><h1>Traces</h1><p>Un téléphone. Une disparition. Tout ce qu\'il faut savoir est là, quelque part.</p></div>' +
+      '<div class="t-in"><div class="t-head"><h1>Traces</h1><p>Un téléphone. Une histoire. Tout ce qu\'il faut savoir est là, quelque part.</p></div>' +
       '<div class="t-cases">' + CASES.map(function (c) {
         var st = load(c.id), n = Object.keys(c.clues).length, got = st ? st.clues.length : 0;
         var status = st && st.result ? 'Résolue · ' + st.result.score + '/' + c.questions.length : st && st.started ? got + ' indice' + (got > 1 ? 's' : '') + ' sur ' + n : 'Nouvelle enquête';
-        return '<article class="t-case"><small>Dossier ' + esc(c.number) + ' · ' + status + '</small><h2>' + esc(c.title) + '</h2><p>' + esc(c.pitch) + '</p>' +
+        var cov = c.cover || c.wallpaperImg;
+        return '<article class="t-case' + (cov ? ' has-cover' : '') + '">' + (cov ? '<div class="t-cover"><img src="photos/' + cov + '.jpg" alt="" loading="lazy"></div>' : '') + '<small>Dossier ' + esc(c.number) + ' · ' + status + '</small><h2>' + esc(c.title) + '</h2><p>' + esc(c.pitch) + '</p>' +
           '<div class="t-btns"><button class="btn primary" data-start="' + c.id + '">' + (st && st.started ? 'Reprendre l\'enquête' : 'Ouvrir le dossier') + '</button>' +
           (st && st.started ? '<button class="btn ghost" data-reset="' + c.id + '">Recommencer</button>' : '') + '</div></article>';
       }).join('') +
@@ -394,11 +396,16 @@
           return label + '<div class="bub ' + who + (end ? ' end' : '') + (m.img ? ' has-img' : '') + '">' + body + fmt(m.t) + '<time>' + esc(m.h) + '</time></div>' + (m.clue ? '<div class="clue-row ' + who + '">' + clueBtn(m.clue) + '</div>' : '');
         }).join('') + rcpt + '</div>';
       },
-      foot: function () { return '<div class="compose"><span>' + (def.secure ? 'Message chiffré' : 'iMessage') + '</span></div>'; },
+      foot: function () { return '<div class="compose"><span>' + (def.compose || (def.secure ? 'Message chiffré' : 'iMessage')) + '</span></div>'; },
       after: function (el) { var vb = el.querySelector('.vb'); vb.scrollTop = vb.scrollHeight; },
       on: { photo: openPhoto } };
   }
-  function photoArt(id) { var p = C.apps.photos.items.filter(function (x) { return x.id === id; })[0]; return p ? p.art : 'seine'; }
+  function findPhoto(id) {
+    var all = [];
+    Object.keys(C.apps).forEach(function (k) { if (C.apps[k].type === 'photos') all = all.concat(C.apps[k].items); });
+    return all.filter(function (x) { return x.id === id; })[0];
+  }
+  function photoArt(id) { var p = findPhoto(id); return p ? p.art : 'seine'; }
 
   /* ---------- Téléphone ---------- */
   R.phone = function (def) {
@@ -470,8 +477,8 @@
       on: { open: function (i) { push(viewer(def.items, +i)); } } };
   };
   function openPhoto(id) {
-    var items = C.apps.photos.items, i = items.map(function (p) { return p.id; }).indexOf(id);
-    if (i >= 0) push(viewer([items[i]], 0));
+    var p = findPhoto(id);
+    if (p) push(viewer([p], 0));
   }
   function viewer(items, start) {
     var idx = start, info = false;
@@ -636,7 +643,8 @@
         '<div class="p-img">' + pic(p.art) + '</div>' +
         '<div class="p-act"><span>♡</span><span>◯</span><span>➤</span></div><p class="p-likes">' + p.likes + ' j\'aime</p>' +
         '<p class="p-txt"><b>' + esc(who) + '</b> ' + esc(p.text) + '</p>' +
-        (p.comments.length ? '<ul class="p-com">' + p.comments.map(function (c) { return '<li><b>' + esc(c[0]) + '</b> ' + esc(c[1]) + '</li>'; }).join('') + '</ul>' : '') + '</article>';
+        (p.comments.length ? '<ul class="p-com">' + p.comments.map(function (c) { return '<li><b>' + esc(c[0]) + '</b> ' + esc(c[1]) + '</li>'; }).join('') + '</ul>' : '') +
+        (p.clue ? '<div class="p-clue">' + [].concat(p.clue).map(clueBtn).join('') + '</div>' : '') + '</article>';
     }
     return { title: '', titleHTML: '<span class="lueur-logo">Lueur</span>', cls: 'social',
       render: function () {
@@ -713,25 +721,31 @@
 
   /* ---------- Serrures connectées (Kéy) ---------- */
   R.locks = function (def) {
-    var tab = 'log';
-    return { title: def.name, cls: 'locks',
+    var tabs = def.tabs || [['log', 'Journal'], ['doors', 'Portes'], ['codes', 'Codes']], tab = tabs[0][0];
+    var stills = [];
+    return { title: def.name, cls: 'locks' + (def.theme ? ' th-' + def.theme : ''),
       render: function () {
-        var body = '';
+        var body = ''; stills = [];
         if (tab === 'doors') body = '<ul class="rows card">' + def.doors.map(function (d) {
-          return '<li><span class="k-ic' + (d.open ? ' open' : '') + '">' + lockGlyph() + '</span><div class="r-main"><b>' + esc(d.name) + '</b><p>' + esc(d.state) + '</p></div></li>'; }).join('') + '</ul>';
+          return '<li><span class="k-ic' + (d.open ? ' open' : '') + '">' + (def.doorIcon === 'file' ? fileGlyph() : def.doorIcon === 'cam' ? camGlyph() : lockGlyph()) + '</span><div class="r-main"><b>' + esc(d.name) + '</b><p>' + esc(d.state) + '</p></div></li>'; }).join('') + '</ul>';
         if (tab === 'log') body = def.log.map(function (d) {
           return '<h3 class="sect">' + esc(d.day) + '</h3><ul class="rows card">' + d.items.map(function (it) {
-            return '<li class="' + (it.alert ? 'flag' : '') + '"><small class="k-h">' + esc(it.h) + '</small><div class="r-main"><b>' + esc(it.door) + '</b><p>' + esc(it.who) + '</p>' + (it.clue ? clueBtn(it.clue) : '') + '</div></li>';
+            var th = '';
+            if (it.art) { stills.push({ art: it.art, title: it.door, date: d.day + ' · ' + it.h, place: def.property, note: it.note || it.who }); th = '<button class="k-still" data-a="still" data-arg="' + (stills.length - 1) + '">' + pic(it.art) + '<i>' + esc(it.h) + '</i></button>'; }
+            return '<li class="' + (it.alert ? 'flag' : '') + (it.art ? ' has-still' : '') + '"><small class="k-h">' + esc(it.h) + '</small><div class="r-main"><b>' + esc(it.door) + '</b><p>' + esc(it.who) + '</p>' + th + (it.clue ? clueBtn(it.clue) : '') + '</div></li>';
           }).join('') + '</ul>';
         }).join('');
         if (tab === 'codes') body = '<ul class="rows card">' + def.codes.map(function (c) {
           return '<li><div class="r-main"><div class="r-top"><b>' + esc(c.who) + '</b><small>' + esc(c.role) + '</small></div><p>' + esc(c.scope) + '<br>Dernière utilisation : ' + esc(c.last) + '</p>' + (c.clue ? clueBtn(c.clue) : '') + '</div></li>';
         }).join('') + '</ul>';
-        return '<div class="k-head"><small>Propriété</small><b>' + esc(def.property) + '</b><p>' + esc(def.status) + '</p></div>' +
-          '<div class="seg">' + [['log', 'Journal'], ['doors', 'Portes'], ['codes', 'Codes']].map(function (t) { return '<button data-a="tab" data-arg="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' + body;
+        return '<div class="k-head"><small>' + esc(def.headLabel || 'Propriété') + '</small><b>' + esc(def.property) + '</b><p>' + esc(def.status) + '</p></div>' +
+          '<div class="seg">' + tabs.map(function (t) { return '<button data-a="tab" data-arg="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' + body;
       },
-      on: { tab: function (t, b) { tab = t; refresh(b.closest('.view')); } } };
+      on: { tab: function (t, b) { tab = t; refresh(b.closest('.view')); }, still: function (i) { push(viewer([stills[+i]], 0)); } } };
   };
+
+  function fileGlyph() { return '<svg class="lk" viewBox="0 0 16 20"><path d="M2 2.5A1.5 1.5 0 0 1 3.5 1H10l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 17.5z" fill="currentColor"/><path d="M10 1v4h4" fill="none" stroke="#000" stroke-opacity=".35"/></svg>'; }
+  function camGlyph() { return '<svg class="lk" viewBox="0 0 20 16"><rect x="1" y="3" width="13" height="10" rx="2" fill="currentColor"/><path d="M14 6.5l5-3v9l-5-3z" fill="currentColor"/></svg>'; }
 
   /* ---------- Météo ---------- */
   R.weather = function (def) {
