@@ -1,0 +1,33 @@
+# Traces — jeu d'enquête dans un téléphone fictif
+
+Web app autonome, sans compilation, sans serveur ni compte. Tout le contenu est fictif.
+
+## Tester en local
+```bash
+cd traces && python3 -m http.server 8000   # puis ouvrir http://localhost:8000
+```
+Ajouter `#menu` à l'adresse pour revenir au menu des enquêtes au démarrage.
+
+## Structure
+| Fichier | Rôle |
+|---|---|
+| `index.html` | Coque de la page, liste des enquêtes chargées |
+| `css/app.css` | Tout le style (téléphone, apps, carnet, conclusion) |
+| `js/engine.js` | Moteur : verrouillage, accueil, apps, navigation, indices, sauvegarde, conclusion |
+| `js/art.js` | Illustrations SVG : photos, fond d'écran, icônes, carte |
+| `cases/nora.js` | Dossier 01 « Le banc de la gare de Lyon » : histoire, apps, indices, questions |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Installation sur l'écran d'accueil et hors connexion |
+
+## Ajouter une enquête
+1. Copier `cases/nora.js` vers `cases/mon-enquete.js` et changer `id`, `number`, `title`, `pitch`.
+2. Remplir les mêmes sections : `intro`, `clues`, `objectives` (coups de pouce), `questions`, `ending`,
+   `notifications`, `events`, `home`/`dock` et `apps`.
+3. Chaque app a un `type` géré par le moteur : `messages`, `phone`, `mail`, `photos`, `agenda`, `plans`,
+   `notes`, `social`, `bank`, `shop`, `locator`, `weather`, `settings`, `notebook`.
+4. Un élément devient un indice avec `clue: 'id'` (l'id doit exister dans `clues`).
+5. Un verrou : `lock: { code, key }` sur une app (pavé numérique) ou une note (mot de passe).
+   `key` est ce qui est marqué comme déverrouillé ; un objectif est terminé quand `done` = cette clé.
+6. Nouvelles photos : ajouter une fonction de dessin dans `js/art.js` (`A.monImage = …`) et la citer avec `art: 'monImage'`.
+7. Ajouter `<script src="cases/mon-enquete.js"></script>` dans `index.html` (et dans `sw.js`).
+
+La progression est enregistrée dans le `localStorage` de l'appareil, sous la clé `traces:<id>`.

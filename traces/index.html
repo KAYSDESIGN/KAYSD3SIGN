@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Traces</title>
+  <meta name="claude:search" content="Traces est un jeu d'enquête où l'on fouille le téléphone fictif d'une femme disparue. On lit ses messages, mails, notes et photos, on consulte son agenda, sa carte, ses banques et ses applis, on trouve des codes et on note les indices dans un carnet avant de conclure. L'interface imite un smartphone en mode sombre, avec un fond d'écran de phare la nuit. Jeu narratif, escape game, enquête sur smartphone.">
+  <meta name="description" content="Traces : un jeu d'enquête dans le téléphone d'une disparue.">
+  <meta name="theme-color" content="#06070d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Traces">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Caveat:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="stage">
+    <div id="phone">
+      <div id="screen" data-mode="title">
+        <div id="status"><span data-clock>9:41</span><span class="st-r"><i class="sig"></i><i class="bat"></i></span></div>
+        <section id="title" class="layer on"></section>
+        <section id="story" class="layer"></section>
+        <section id="lock" class="layer"></section>
+        <section id="home" class="layer"></section>
+        <div id="apps"></div>
+        <button id="banner" aria-live="polite"></button>
+        <div id="toast" role="status"></div>
+        <div id="sheet"></div>
+        <div id="final"></div>
+        <button id="homebar" aria-label="Retour à l'écran d'accueil"><i></i></button>
+      </div>
+    </div>
+    <p id="side">Traces · Dossier 01 · Toutes les données sont fictives.</p>
+  </div>
+
+  <!-- Enquêtes (ajouter ici les prochains dossiers) -->
+  <script src="cases/nora.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/engine.js"></script>
+</body>
+</html>
