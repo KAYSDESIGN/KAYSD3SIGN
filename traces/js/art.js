@@ -56,25 +56,30 @@
 
   /* ---------- Carte (Plans) ---------- */
   A.map = function (places, active, water) {
-    var streets = '';
-    [[0, 60, 420, 110], [0, 150, 420, 130], [0, 230, 420, 260], [20, 0, 90, 420], [130, 0, 170, 420], [300, 0, 250, 420], [0, 330, 420, 280], [360, 0, 400, 420], [60, 0, 420, 380]]
-      .forEach(function (l) { streets += '<path d="M' + l[0] + ' ' + l[1] + 'L' + l[2] + ' ' + l[3] + '" stroke="#3a3f4f" stroke-width="6" stroke-linecap="round"/>'; });
-    var small = '';
-    for (var i = 0; i < 14; i++) small += '<path d="M' + (i * 31) + ' 0L' + (i * 31 + 60) + ' 420" stroke="#2c303c" stroke-width="2"/>';
+    // Pâtés de maisons irréguliers (graine fixe) sur une trame légèrement tournée, façon appli Plans en mode sombre
+    var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var blocks = '', parks = '';
+    for (var y = -80; y < 520; y += 34) for (var x = -80; x < 520; x += 40) {
+      var w = 30 + rnd() * 6, h = 24 + rnd() * 6, r = rnd();
+      if (r < .06) parks += '<rect x="' + x + '" y="' + y + '" width="' + (w + 40) + '" height="' + (h + 34) + '" rx="6" fill="#28402f"/>';
+      else blocks += '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2.5" fill="' + (r > .7 ? '#353a44' : '#30353e') + '"/>';
+    }
+    var avenues = [['M-20 70C120 60 260 110 440 90', 10], ['M60 -20C90 120 140 260 120 440', 9], ['M-20 300C150 270 300 330 440 280', 10], ['M300 -20C280 140 340 300 320 440', 8]]
+      .map(function (a) { return '<path d="' + a[0] + '" stroke="#1b1e24" stroke-width="' + (a[1] + 3) + '" fill="none"/><path d="' + a[0] + '" stroke="#646b78" stroke-width="' + a[1] + '" fill="none" stroke-linecap="round"/>'; }).join('');
     var pins = places.map(function (p) {
-      var on = p.id === active;
+      var on = p.id === active, c = on ? '#0a84ff' : p.fav ? '#ff9f0a' : '#ff453a';
       return '<g class="mpin' + (on ? ' on' : '') + '" data-a="place" data-arg="' + p.id + '" transform="translate(' + p.x + ' ' + p.y + ')">' +
-        (on ? '<circle r="22" fill="#0a84ff" opacity=".25"/>' : '') +
-        '<path d="M0 0c-9 -10 -13 -16 -13 -22a13 13 0 0 1 26 0c0 6 -4 12 -13 22z" fill="' + (on ? '#0a84ff' : p.fav ? '#ff9f0a' : '#ff453a') + '" stroke="#fff" stroke-width="2"/>' +
-        '<circle cy="-22" r="4.5" fill="#fff"/>' +
-        '<text y="16" text-anchor="middle" font-size="11" font-weight="600" fill="#f2f2f7" stroke="#1c1f27" stroke-width="3" paint-order="stroke">' + p.name + '</text></g>';
+        (on ? '<circle r="24" fill="#0a84ff" opacity=".22"/>' : '') +
+        '<circle r="13" fill="' + c + '" stroke="#fff" stroke-width="2.5"/>' +
+        '<path d="M-4 -1l4 -5 4 5v5h-8z" fill="#fff"/>' +
+        '<text y="27" text-anchor="middle" font-size="11" font-weight="600" fill="#f2f2f7" stroke="#1b1e24" stroke-width="3" paint-order="stroke" font-family="-apple-system,Helvetica,Arial">' + p.name + '</text></g>';
     }).join('');
     return '<svg viewBox="0 0 420 420" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">' +
-      '<rect width="420" height="420" fill="#23262f"/>' + small +
-      '<rect x="40" y="250" width="60" height="70" rx="10" fill="#26402f"/><rect x="300" y="70" width="70" height="50" rx="10" fill="#26402f"/>' +
-      '<path d="M-10 250q80 20 140 60t130 40t170 -40" stroke="#1f4a6e" stroke-width="22" fill="none"/>' +
-      '<text x="70" y="290" font-size="10" fill="#5e8fb8" transform="rotate(14 70 290)">' + (water || 'La Seine') + '</text>' +
-      streets + pins + '</svg>';
+      '<rect width="420" height="420" fill="#4a505b"/>' +
+      '<g transform="rotate(-9 210 210)">' + blocks + parks + '</g>' +
+      '<path d="M-20 360C80 330 170 380 260 350S400 300 440 330V440H-20z" fill="#1d3550"/>' +
+      '<text x="40" y="400" font-size="11" font-style="italic" fill="#6f9cc7" font-family="-apple-system,Helvetica,Arial">' + (water || 'La Seine') + '</text>' +
+      avenues + pins + '</svg>';
   };
 
   /* ---------- Icônes ---------- */

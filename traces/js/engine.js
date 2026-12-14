@@ -16,7 +16,12 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
   function initials(n) { return n.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
-  function avatar(name, color, size) { return '<span class="av" style="background:' + (color || '#8e8e93') + (size ? ';--s:' + size + 'px' : '') + '">' + esc(initials(name)) + '</span>'; }
+  // Avatar : photo du contact si l'enquête en fournit une (C.people), sinon initiales
+  function avatar(name, color, size) {
+    var ph = C && C.people && C.people[name];
+    if (ph) return '<span class="av ph"' + (size ? ' style="--s:' + size + 'px"' : '') + '><img src="photos/' + ph + '.jpg" alt=""></span>';
+    return '<span class="av" style="background:' + (color || '#8e8e93') + (size ? ';--s:' + size + 'px' : '') + '">' + esc(initials(name)) + '</span>';
+  }
   function chevron() { return '<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   function lockGlyph() { return '<svg class="lk" viewBox="0 0 16 20"><rect x="1.5" y="8" width="13" height="11" rx="2.5" fill="currentColor"/><path d="M4.5 8V5.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="currentColor" stroke-width="2"/></svg>'; }
   function pic(n) { return ART[n] ? ART[n]() : ART.photo(n); }
@@ -142,7 +147,9 @@
     l.innerHTML = '<div class="wp">' + wp() + '</div>' +
       '<div class="l-top"><p class="l-date">' + esc(C.today.label) + '</p><p class="l-time" data-clock>' + now() + '</p></div>' +
       '<div class="l-notifs">' + C.notifications.map(function (n) {
-        return '<div class="notif"><span class="ic">' + ART.icon(n.app) + '</span><div><b>' + esc(n.title) + '</b><p>' + esc(n.text) + '</p></div><small>' + esc(n.time) + '</small></div>';
+        var who = C.people && C.people[n.title];
+        var ic = who ? '<span class="ic who"><img src="photos/' + who + '.jpg" alt=""><i>' + ART.icon(n.app) + '</i></span>' : '<span class="ic">' + ART.icon(n.app) + '</span>';
+        return '<div class="notif">' + ic + '<div><b>' + esc(n.title) + '</b><p>' + esc(n.text) + '</p></div><small>' + esc(n.time) + '</small></div>';
       }).join('') + '</div>' +
       '<button class="l-open" data-unlock>' + lockGlyph() + '<span>Touche pour déverrouiller</span></button>';
     show('lock');
@@ -211,6 +218,7 @@
       '<div class="widgets"><div class="wg wg-date" data-open="agenda"><small>' + esc(C.today.label.split(' ')[0]) + '</small><b>' + esc(C.today.label.split(' ')[1]) + '</b><p>' + esc(C.widgets.next.t) + '<br><span>' + esc(C.widgets.next.h) + '</span></p></div>' +
       '<div class="wg wg-meteo" data-open="meteo"><small>' + esc(C.widgets.weather.city) + '</small><b>' + esc(C.widgets.weather.t) + '</b><p>' + esc(C.widgets.weather.sky) + '<br><span>' + esc(C.widgets.weather.range) + '</span></p></div></div>' +
       '<div class="grid">' + C.home.map(tile).join('') + '</div>' +
+      '<div class="spot">' + '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Rechercher</div>' +
       '<div class="dock">' + C.dock.map(tile).join('') + '</div>';
     show('home');
     updateBadges();
@@ -374,15 +382,17 @@
     var msgs = t.msgs.concat(extra);
     return { backLabel: def.name, titleHTML: '<span class="th-head">' + avatar(t.name, t.color, 28) + '<span>' + esc(t.name) + (t.sub || t.group ? '<small>' + esc(t.sub || t.group) + '</small>' : '') + '</span></span>', title: t.name, cls: 'thread',
       render: function () {
-        var lastFrom = null;
-        return '<div class="msgs">' + (def.secure ? '<p class="sec-note small">' + lockGlyph() + ' Les messages de cette conversation sont chiffrés.</p>' : '') + msgs.map(function (m) {
+        var lastFrom = null, lastI = msgs.length - 1;
+        var rcpt = msgs[lastI] && msgs[lastI].from === 'me' ? '<p class="rcpt">' + (def.secure ? 'Distribué' : 'Lu ' + esc(msgs[lastI].h)) + '</p>' : '';
+        return '<div class="msgs">' + (def.secure ? '<p class="sec-note small">' + lockGlyph() + ' Les messages de cette conversation sont chiffrés.</p>' : '') + msgs.map(function (m, i) {
           if (m.day) { lastFrom = null; return '<p class="day">' + esc(m.day) + '</p>'; }
           var me = m.from === 'me', who = me ? 'me' : 'them';
           var label = (!me && m.from !== 'them' && m.from !== lastFrom) ? '<small class="who">' + esc(m.from) + '</small>' : '';
           lastFrom = m.from;
           var body = m.img ? '<button class="bub-img" data-a="photo" data-arg="' + m.img + '">' + pic(photoArt(m.img)) + '</button>' : '';
-          return label + '<div class="bub ' + who + (m.clue ? ' key' : '') + '">' + body + fmt(m.t) + '<time>' + esc(m.h) + '</time></div>' + (m.clue ? '<div class="clue-row ' + who + '">' + clueBtn(m.clue) + '</div>' : '');
-        }).join('') + '</div>';
+          var nx = msgs[i + 1], end = !nx || nx.day || nx.from !== m.from;
+          return label + '<div class="bub ' + who + (end ? ' end' : '') + (m.img ? ' has-img' : '') + '">' + body + fmt(m.t) + '<time>' + esc(m.h) + '</time></div>' + (m.clue ? '<div class="clue-row ' + who + '">' + clueBtn(m.clue) + '</div>' : '');
+        }).join('') + rcpt + '</div>';
       },
       foot: function () { return '<div class="compose"><span>' + (def.secure ? 'Message chiffré' : 'iMessage') + '</span></div>'; },
       after: function (el) { var vb = el.querySelector('.vb'); vb.scrollTop = vb.scrollHeight; },
@@ -863,6 +873,21 @@
     if (t.closest('[data-unlock]')) return askPin();
     if (t.closest('#homebar')) { if (cur) closeApp(); else if (screen.dataset.mode === 'lock' && !$('#lock .pin')) askPin(); return; }
   });
+
+  /* Pas de zoom sur iPhone : ni double-tap (deux appuis rapides, ex. « 1 » puis « 1 »), ni pincement.
+     Le deuxième appui est quand même transmis comme un appui normal. */
+  var lastTap = 0;
+  document.addEventListener('touchend', function (e) {
+    var t = Date.now(), el = e.target;
+    if (t - lastTap < 400 && e.changedTouches.length === 1 && !el.closest('input, textarea')) {
+      e.preventDefault();
+      var target = el.closest('button, [data-a], [data-open], [data-clue], [data-k], summary, a') || el;
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    }
+    lastTap = t;
+  }, { passive: false });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
 
   /* Gestes : glisser depuis le bord gauche = retour ; glisser la barre du bas vers le haut = accueil */
   var tx0 = null, ty0 = null, edge = false, bottom = false;

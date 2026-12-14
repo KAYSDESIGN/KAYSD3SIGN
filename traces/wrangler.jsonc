@@ -4,5 +4,6 @@
   "name": "traces",
   "main": "deploy/worker.js",
   "compatibility_date": "2025-06-01",
-  "workers_dev": true
+  "workers_dev": true,
+  "kv_namespaces": [{ "binding": "PHOTOS", "id": "cbcca228ba094b4ebaa5146427965423" }]
 }
