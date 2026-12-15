@@ -20,7 +20,7 @@
       'Maëlle': 'people/maelle', 'maelle.zzz': 'people/maelle',
       'Tom': 'people/tom', 'tom.brn': 'people/tom',
       'Bastien': 'people/bastien', 'bastien.rgb': 'people/bastien',
-      'Mme Roux': 'people/roux', 'Léo Garnier': 'people/leo', 'leo.grn': 'people/leo'
+      'Mme Roux': 'people/roux', 'Léo': 'people/leo', 'Léo Garnier': 'people/leo', 'leo.grn': 'people/leo'
     },
 
     intro: {

@@ -106,7 +106,7 @@ b { font-weight: 600; }
 .l-notifs { position: absolute; left: 10px; right: 10px; bottom: calc(var(--sb) + 76px); display: flex; flex-direction: column; gap: 8px; max-height: 48%; overflow-y: auto; }
 .notif, #banner { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 22px; background: rgba(40, 40, 52, .62); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); text-align: left; }
 .notif .ic, #banner .ic { width: 38px; height: 38px; border-radius: 9px; overflow: hidden; }
-.notif .ic.who { border-radius: 50%; overflow: visible; position: relative; }
+.notif .ic.who { border-radius: 50%; overflow: visible; position: relative; margin-right: 5px; }
 .notif .ic.who img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .notif .ic.who i { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(40, 40, 52, .9); }
 .notif .ic.who i svg { width: 100%; height: 100%; }
@@ -216,7 +216,7 @@ b { font-weight: 600; }
 .search { margin: 0 16px 8px; padding: 9px 12px; border-radius: 11px; background: var(--s1); color: var(--mut); }
 
 .av.ph { background: #333 !important; overflow: hidden; }
-.av.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
 .av { flex: none; width: var(--s, 40px); height: var(--s, 40px); border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s, 40px) * .38); font-weight: 600; color: #fff; background-image: linear-gradient(180deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .1)) !important; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; cursor: pointer; }

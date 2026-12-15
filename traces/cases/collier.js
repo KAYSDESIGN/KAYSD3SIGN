@@ -15,6 +15,14 @@
     battery: 31,
     pin: '1306',
     wallpaperImg: P('wall'),
+    people: {
+      'Camille (mariée)': 'people/camille', 'Camille Roche': 'people/camille', 'camille.roche': 'people/camille', 'Camille': 'people/camille',
+      'Solange Roche': 'people/solange', 'Yanis': 'people/yanis', 'Yanis (assistant)': 'people/yanis',
+      'Jonas Roche': 'people/jonas', 'jonas.roche': 'people/jonas', 'Jonas': 'people/jonas',
+      'Adrien (marié)': 'people/adrien', 'adrien.valette': 'people/adrien',
+      'Salomé Photo': 'people/salome', 'salome.photo': 'people/salome',
+      'Maman': 'people/maman2', 'Margot Delmas': 'people/margot', 'margot.events': 'people/margot', 'Margot Delmas — Événements': 'people/margot'
+    },
     widgets: { next: { t: 'Cérémonie — Villa Les Pins', h: '16:00' }, weather: { city: 'Cassis', t: '13°', sky: 'Mistral', range: 'Rafales 70 km/h' } },
 
     intro: {

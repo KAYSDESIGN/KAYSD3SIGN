@@ -20,6 +20,11 @@
     battery: 14,
     pin: '1407',
     cover: 'seine',
+    people: {
+      'Julien': 'people/julien', 'Inès': 'people/ines', 'ines.v': 'people/ines',
+      'Clara Atelier': 'people/clara', 'Clara Benali': 'people/clara', 'clara.benali': 'people/clara', 'Clara': 'people/clara',
+      'Nora Vidal': 'people/nora', 'nora.dessine': 'people/nora'
+    },
     wallpaper: 'lighthouse',
     widgets: { next: { t: 'Brunch — Chez Lulu', h: '11:30' }, weather: { city: 'Paris', t: '6°', sky: 'Pluie fine', range: 'Max. 8° Min. 3°' } },
 
