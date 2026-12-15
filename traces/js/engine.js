@@ -90,15 +90,17 @@
   }
 
   function renderTitle() {
+    var lastId = null; try { lastId = localStorage.getItem('traces:last'); } catch (e) {}
     $('#title').innerHTML =
       '<div class="t-bg">' + ART.wallpaper() + '</div>' +
       '<div class="t-in"><div class="t-head"><h1>Traces</h1><p>Un téléphone. Une histoire. Tout ce qu\'il faut savoir est là, quelque part.</p></div>' +
       '<div class="t-cases">' + CASES.map(function (c) {
         var st = load(c.id), n = Object.keys(c.clues).length, got = st ? st.clues.length : 0;
+        var isLast = c.id === lastId;
         var status = st && st.result ? 'Résolue · ' + st.result.score + '/' + c.questions.length : st && st.started ? got + ' indice' + (got > 1 ? 's' : '') + ' sur ' + n : 'Nouvelle enquête';
         var cov = c.cover || c.wallpaperImg;
-        return '<article class="t-case' + (cov ? ' has-cover' : '') + '">' + (cov ? '<div class="t-cover"><img src="photos/' + cov + '.jpg" alt="" loading="lazy"></div>' : '') + '<small>Dossier ' + esc(c.number) + ' · ' + status + '</small><h2>' + esc(c.title) + '</h2><p>' + esc(c.pitch) + '</p>' +
-          '<div class="t-btns"><button class="btn primary" data-start="' + c.id + '">' + (st && st.started ? 'Reprendre l\'enquête' : 'Ouvrir le dossier') + '</button>' +
+        return '<article class="t-case' + (cov ? ' has-cover' : '') + '">' + (cov ? '<div class="t-cover"><img src="photos/' + cov + '.jpg" alt="" loading="lazy"></div>' : '') + '<small>Dossier ' + esc(c.number) + ' · ' + status + (isLast && st && st.started ? ' · <em class="t-last">Dernière partie</em>' : '') + '</small><h2>' + esc(c.title) + '</h2><p>' + esc(c.pitch) + '</p>' +
+          '<div class="t-btns"><button class="btn primary" data-start="' + c.id + '">' + (st && st.result ? 'Rouvrir le téléphone' : st && st.started ? 'Reprendre l\'enquête' : 'Commencer l\'enquête') + '</button>' +
           (st && st.started ? '<button class="btn ghost" data-reset="' + c.id + '">Recommencer</button>' : '') + '</div></article>';
       }).join('') +
       '<article class="t-case soon"><small>Dossier ' + String(CASES.length + 1).padStart(2, '0') + '</small><h2>Bientôt</h2><p>D\'autres téléphones attendent d\'être ouverts.</p></article></div>' +
@@ -920,9 +922,8 @@
 
   /* ---------------- Démarrage ---------------- */
   tick();
-  var last = null; try { last = localStorage.getItem('traces:last'); } catch (e) {}
   renderTitle();
-  if (last && load(last) && load(last).started && location.hash !== '#menu') startCase(last);
+  // Au démarrage, on reste toujours sur la liste des enquêtes : le joueur choisit laquelle reprendre.
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function () {});

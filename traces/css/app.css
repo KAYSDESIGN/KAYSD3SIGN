@@ -561,3 +561,4 @@ fieldset button.on { background: var(--gold); color: #141826; border-color: var(
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
 .p-clue { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
+.t-last { font-style: normal; color: #9fd3ff; }
