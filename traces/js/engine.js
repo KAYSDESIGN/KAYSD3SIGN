@@ -121,7 +121,7 @@
   function renderTitle() {
     var lastId = null; try { lastId = localStorage.getItem('traces:last'); } catch (e) {}
     var states = CASES.map(caseState), done = states.filter(function (s) { return s.k === 'done'; }).length;
-    var list = CASES.map(function (c, i) { return { c: c, i: i, s: states[i] }; }).filter(function (x) { return titleTab === 'all' || x.s.k === 'done'; });
+    var list = CASES.map(function (c, i) { return { c: c, i: i, s: states[i] }; }).filter(function (x) { return titleTab === 'all' ? x.s.k !== 'done' : x.s.k === 'done'; });
     $('#title').innerHTML =
       '<div class="t-glass-bg"><i></i><i></i><i></i></div>' +
       '<div class="t-in">' +
@@ -130,11 +130,12 @@
         '<div class="t-prog glass"><span>Progression</span><b>' + done + ' / ' + CASES.length + ' <span class="tw">enquêtes </span>résolues</b>' +
           '<i class="t-segs">' + states.map(function (s) { return '<i class="' + s.k + '"' + (s.k === 'wip' ? ' style="--p:' + s.pct + '%"' : '') + '></i>'; }).join('') + '</i></div>' +
         '<h2 class="t-h">' + (titleTab === 'all' ? 'Choisis ton enquête' : 'Enquêtes résolues') + '</h2>' +
-        '<div class="t-grid">' + (list.length ? list.map(function (x) { return folder(x.c, x.i, lastId); }).join('') +
+        '<div class="t-grid">' + (list.length || titleTab === 'all' ? list.map(function (x) { return folder(x.c, x.i, lastId); }).join('') +
+          (titleTab === 'all' && !list.length ? '<p class="t-empty glass">Bravo, toutes les enquêtes sont résolues ! Tu les retrouves dans Archives.</p>' : '') +
           (titleTab === 'all' ? '<div class="fold soon" aria-hidden="true"><span class="f-back"></span><span class="f-front">' + FRONT + '<span class="f-txt"><small>Dossier ' + String(CASES.length + 1).padStart(2, '0') + '</small><b>Bientôt</b><hr><em class="f-st new">' + ICO.folder + 'En préparation</em></span></span></div>' : '')
           : '<p class="t-empty glass">Aucune enquête résolue pour l\'instant. Ouvre un dossier et va jusqu\'à la conclusion !</p>') + '</div>' +
       '</div>' +
-      '<nav class="t-tabs glass">' + [['all', 'Enquêtes', ICO.folder], ['done', 'Archives', ICO.box], ['help', 'Aide', ICO.help]].map(function (t) {
+      '<nav class="t-tabs glass">' + [['all', 'Enquêtes', ICO.folder], ['done', 'Archives' + (done ? ' (' + done + ')' : ''), ICO.box], ['help', 'Aide', ICO.help]].map(function (t) {
         return '<button data-ttab="' + t[0] + '" class="' + (titleTab === t[0] ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>'; }).join('') + '</nav>' +
       '<div class="t-detail" hidden></div>';
     show('title');

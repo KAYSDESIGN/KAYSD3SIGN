@@ -1,5 +1,5 @@
 // Traces : met le jeu en cache pour qu'il fonctionne hors connexion une fois installé.
-const CACHE = 'traces-v9';
+const CACHE = 'traces-v10';
 // Le code du jeu est mis en cache à l'installation ; les photos le sont au fil de la partie.
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['nora', 'collier', 'elena', 'coloc', 'nez'].map((n) => 'cases/' + n + '.js')];
