@@ -89,23 +89,71 @@
     screen.dataset.mode = id;
   }
 
+  /* ---------------- Accueil des enquêtes (style verre dépoli, dossiers) ---------------- */
+  var titleTab = 'all';
+  function caseState(c) {
+    var st = load(c.id), n = Object.keys(c.clues).length, got = st ? st.clues.length : 0;
+    if (st && st.result) return { k: 'done', label: 'Résolu', detail: 'Résolu · ' + st.result.score + ' / ' + c.questions.length + ' bonnes réponses', btn: 'Rouvrir le téléphone', st: st };
+    if (st && st.started) return { k: 'wip', label: 'En cours', detail: 'En cours · ' + got + ' indice' + (got > 1 ? 's' : '') + ' sur ' + n, btn: 'Reprendre l\'enquête', st: st, pct: Math.round(got / n * 100) };
+    return { k: 'new', label: 'À découvrir', detail: 'Nouvelle enquête · ' + n + ' indices à trouver', btn: 'Commencer l\'enquête', st: null };
+  }
+  var ICO = {
+    folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    box: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18" cy="12" r="1.8" fill="currentColor"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+  };
+  // Façade du dossier : un onglet haut à gauche, comme une chemise macOS
+  var FRONT = '<svg class="f-shape" viewBox="0 0 200 170" preserveAspectRatio="none" aria-hidden="true"><defs>' +
+    '<linearGradient id="fg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#f7f9ff" stop-opacity=".93"/><stop offset=".55" stop-color="#e7ecfb" stop-opacity=".88"/><stop offset="1" stop-color="#e3e1f7" stop-opacity=".9"/></linearGradient></defs>' +
+    '<path d="M0 20Q0 0 20 0H74C88 0 92 22 108 22H180Q200 22 200 42V150Q200 170 180 170H20Q0 170 0 150Z" fill="url(#fg)" stroke="#fff" stroke-opacity=".95" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>';
+  function folder(c, i, lastId) {
+    var s = caseState(c), cov = c.cover || c.wallpaperImg;
+    var pill = s.k === 'done' ? '<em class="f-st done">' + ICO.check + 'Résolu</em>' : s.k === 'wip' ? '<em class="f-st wip"><i style="--p:' + s.pct + '%"></i>En cours</em>' : '<em class="f-st new">' + ICO.folder + 'À découvrir</em>';
+    return '<button class="fold' + (c.id === lastId && s.st ? ' last' : '') + '" data-case="' + c.id + '" style="--i:' + i + '" aria-label="Dossier ' + esc(c.number) + ', ' + esc(c.title) + ', ' + s.label + '">' +
+      '<span class="f-back"></span>' +
+      '<span class="f-paper p1"></span><span class="f-paper p2"></span>' + (i % 3 === 0 ? '<span class="f-clip"></span>' : '') +
+      '<span class="f-photo">' + (cov ? '<img src="photos/' + cov + '.jpg" alt="" loading="lazy">' : '') + '</span>' +
+      '<span class="f-front">' + FRONT + '<span class="f-txt"><small>Dossier ' + esc(c.number) + '</small><b>' + esc(c.title) + '</b><hr>' + pill + '</span></span></button>';
+  }
   function renderTitle() {
     var lastId = null; try { lastId = localStorage.getItem('traces:last'); } catch (e) {}
+    var states = CASES.map(caseState), done = states.filter(function (s) { return s.k === 'done'; }).length;
+    var list = CASES.map(function (c, i) { return { c: c, i: i, s: states[i] }; }).filter(function (x) { return titleTab === 'all' || x.s.k === 'done'; });
     $('#title').innerHTML =
-      '<div class="t-bg">' + ART.wallpaper() + '</div>' +
-      '<div class="t-in"><div class="t-head"><h1>Traces</h1><p>Un téléphone. Une histoire. Tout ce qu\'il faut savoir est là, quelque part.</p></div>' +
-      '<div class="t-cases">' + CASES.map(function (c) {
-        var st = load(c.id), n = Object.keys(c.clues).length, got = st ? st.clues.length : 0;
-        var isLast = c.id === lastId;
-        var status = st && st.result ? 'Résolue · ' + st.result.score + '/' + c.questions.length : st && st.started ? got + ' indice' + (got > 1 ? 's' : '') + ' sur ' + n : 'Nouvelle enquête';
-        var cov = c.cover || c.wallpaperImg;
-        return '<article class="t-case' + (cov ? ' has-cover' : '') + '">' + (cov ? '<div class="t-cover"><img src="photos/' + cov + '.jpg" alt="" loading="lazy"></div>' : '') + '<small>Dossier ' + esc(c.number) + ' · ' + status + (isLast && st && st.started ? ' · <em class="t-last">Dernière partie</em>' : '') + '</small><h2>' + esc(c.title) + '</h2><p>' + esc(c.pitch) + '</p>' +
-          '<div class="t-btns"><button class="btn primary" data-start="' + c.id + '">' + (st && st.result ? 'Rouvrir le téléphone' : st && st.started ? 'Reprendre l\'enquête' : 'Commencer l\'enquête') + '</button>' +
-          (st && st.started ? '<button class="btn ghost" data-reset="' + c.id + '">Recommencer</button>' : '') + '</div></article>';
-      }).join('') +
-      '<article class="t-case soon"><small>Dossier ' + String(CASES.length + 1).padStart(2, '0') + '</small><h2>Bientôt</h2><p>D\'autres téléphones attendent d\'être ouverts.</p></article></div>' +
-      '<button class="t-how" data-how>Comment jouer</button></div>';
+      '<div class="t-glass-bg"><i></i><i></i><i></i></div>' +
+      '<div class="t-in">' +
+        '<header class="t-top"><div><h1>Traces</h1><p>Un téléphone. Une histoire. Tout ce qu\'il faut savoir est là, quelque part.</p></div>' +
+        '<div class="t-acts"><button class="t-round" data-how aria-label="Comment jouer">' + ICO.help + '</button><button class="t-round" data-tmore aria-label="Plus d\'options">' + ICO.more + '</button></div></header>' +
+        '<div class="t-prog glass"><span>Progression</span><b>' + done + ' / ' + CASES.length + ' <span class="tw">enquêtes </span>résolues</b>' +
+          '<i class="t-segs">' + states.map(function (s) { return '<i class="' + s.k + '"' + (s.k === 'wip' ? ' style="--p:' + s.pct + '%"' : '') + '></i>'; }).join('') + '</i></div>' +
+        '<h2 class="t-h">' + (titleTab === 'all' ? 'Choisis ton enquête' : 'Enquêtes résolues') + '</h2>' +
+        '<div class="t-grid">' + (list.length ? list.map(function (x) { return folder(x.c, x.i, lastId); }).join('') +
+          (titleTab === 'all' ? '<div class="fold soon" aria-hidden="true"><span class="f-back"></span><span class="f-front">' + FRONT + '<span class="f-txt"><small>Dossier ' + String(CASES.length + 1).padStart(2, '0') + '</small><b>Bientôt</b><hr><em class="f-st new">' + ICO.folder + 'En préparation</em></span></span></div>' : '')
+          : '<p class="t-empty glass">Aucune enquête résolue pour l\'instant. Ouvre un dossier et va jusqu\'à la conclusion !</p>') + '</div>' +
+      '</div>' +
+      '<nav class="t-tabs glass">' + [['all', 'Enquêtes', ICO.folder], ['done', 'Archives', ICO.box], ['help', 'Aide', ICO.help]].map(function (t) {
+        return '<button data-ttab="' + t[0] + '" class="' + (titleTab === t[0] ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>'; }).join('') + '</nav>' +
+      '<div class="t-detail" hidden></div>';
     show('title');
+  }
+  function caseDetail(id) {
+    var c = CASES.filter(function (x) { return x.id === id; })[0], s = caseState(c), cov = c.cover || c.wallpaperImg;
+    var d = $('#title .t-detail');
+    d.innerHTML = '<div class="td-card glass" role="dialog" aria-label="' + esc(c.title) + '">' +
+      (cov ? '<div class="td-img"><img src="photos/' + cov + '.jpg" alt=""></div>' : '') +
+      '<button class="t-round td-x" data-tclose aria-label="Fermer">' + ICO.close + '</button>' +
+      '<div class="td-in"><small>Dossier ' + esc(c.number) + '</small><h3>' + esc(c.title) + '</h3>' +
+      '<p class="td-st ' + s.k + '">' + esc(s.detail) + '</p><p class="td-pitch">' + esc(c.pitch) + '</p>' +
+      '<div class="td-btns"><button class="btn t-primary" data-start="' + c.id + '">' + esc(s.btn) + '</button>' +
+      (s.st ? '<button class="btn t-ghost" data-reset="' + c.id + '">Recommencer</button>' : '') + '</div></div></div>';
+    d.hidden = false; requestAnimationFrame(function () { d.classList.add('show'); });
+  }
+  function closeDetail() { var d = $('#title .t-detail'); if (!d) return; d.classList.remove('show'); setTimeout(function () { d.hidden = true; }, 260); }
+  function titleMore() {
+    sheet('<h3>Traces</h3><p>Toutes les enquêtes, personnes et données de ce jeu sont fictives. Ta progression reste sur cet appareil.</p>', [{ label: 'Installer sur l\'écran d\'accueil', cls: 'ghost', fn: installHelp }, { label: 'Fermer' }]);
   }
 
   function howTo() {
@@ -882,6 +930,10 @@
       if (v && v.on && v.on[a.dataset.a]) v.on[a.dataset.a](a.dataset.arg, a);
       return;
     }
+    if (t.closest('[data-case]')) return caseDetail(t.closest('[data-case]').dataset.case);
+    if (t.closest('[data-tclose]') || t.classList.contains('t-detail')) return closeDetail();
+    if (t.closest('[data-ttab]')) { var tb = t.closest('[data-ttab]').dataset.ttab; if (tb === 'help') return howTo(); titleTab = tb; renderTitle(); $('#title .t-in').scrollTop = 0; return; }
+    if (t.closest('[data-tmore]')) return titleMore();
     if (t.closest('[data-start]')) return startCase(t.closest('[data-start]').dataset.start);
     if (t.closest('[data-reset]')) { var id = t.closest('[data-reset]').dataset.reset; return sheet('<h3>Recommencer l\'enquête ?</h3><p>Ta progression sur ce dossier sera effacée.</p>', [{ label: 'Annuler' }, { label: 'Recommencer', cls: 'danger', fn: function () { startCase(id, true); } }]); }
     if (t.closest('[data-how]')) return howTo();
