@@ -972,6 +972,19 @@
     edge = bottom = false;
   }, { passive: true });
 
+  /* Quand on revient dans l'app après une absence (iOS la garde en mémoire au lieu de la relancer),
+     on repart de la liste des enquêtes. La progression est déjà enregistrée. */
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000 && screen.dataset.mode !== 'title') {
+      if (cur) closeApp();
+      $('#sheet').classList.remove('show'); $('#final').classList.remove('show');
+      renderTitle();
+    }
+    hiddenAt = 0;
+  });
+
   /* ---------------- Démarrage ---------------- */
   tick();
   renderTitle();

@@ -25,7 +25,7 @@ with open(os.path.join(here, 'deploy', 'worker.js'), 'w') as w:
     if (!F[p]) p = '/index.html';
     const [type, body, b64] = F[p];
     const data = b64 ? Uint8Array.from(atob(body), (c) => c.charCodeAt(0)) : body;
-    return new Response(data, { headers: { 'content-type': type, 'cache-control': p === '/index.html' || p === '/sw.js' ? 'no-cache' : 'public, max-age=3600' } });
+    return new Response(data, { headers: { 'content-type': type, 'cache-control': p.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache' } });
   }
 };
 ''')

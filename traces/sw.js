@@ -1,5 +1,5 @@
 // Traces : met le jeu en cache pour qu'il fonctionne hors connexion une fois installé.
-const CACHE = 'traces-v8';
+const CACHE = 'traces-v9';
 // Le code du jeu est mis en cache à l'installation ; les photos le sont au fil de la partie.
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/art.js', 'js/engine.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['nora', 'collier', 'elena', 'coloc', 'nez'].map((n) => 'cases/' + n + '.js')];
@@ -14,6 +14,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   const font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !font) return;
-  e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
+  e.respondWith(fetch(e.request, url.origin === location.origin && !url.pathname.includes('/photos/') ? { cache: 'no-cache' } : {}).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request)));
 });
