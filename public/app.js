@@ -1088,7 +1088,7 @@ function onIncoming(m) {
   if (m.kind === 'wizz') { doShake(); sounds.wizz(); }
   else sounds.message();
   if (openChat === m.sender) {
-    appendMessage(m);
+    popIn(appendMessage(m), m);
     $('typing').textContent = '';
     if (m.kind === 'wink' && document.visibilityState === 'visible') autoWink(m.body);
   } else {
@@ -1219,6 +1219,19 @@ function appendMessage(m) {
   el.querySelector(':scope > img')?.addEventListener('load', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 400) box.scrollTop = box.scrollHeight; });
   box.append(el);
   box.scrollTop = box.scrollHeight;
+  return el;
+}
+// Petit rebond d'un message reçu en direct : la bulle gonfle depuis sa pointe, en bas à gauche.
+// Pas pour le Wizz, qui secoue déjà l'écran.
+function popIn(el, m) {
+  if (!el?.animate || m.kind === 'wizz' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  el.style.transformOrigin = '0 100%';
+  el.animate([
+    { scale: .6, opacity: 0, easing: 'cubic-bezier(.2, .7, .3, 1)' },
+    { scale: 1.05, opacity: 1, offset: .5, easing: 'ease-in-out' },
+    { scale: .985, offset: .76, easing: 'ease-in-out' },
+    { scale: 1, opacity: 1 },
+  ], { duration: 460 });
 }
 
 /* ---------- accusés : envoyé ✓ / reçu ✓✓ / lu ✓✓ bleu ---------- */
