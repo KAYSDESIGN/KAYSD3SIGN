@@ -1112,6 +1112,31 @@ function doShake() {
 }
 
 /* ---------- conversation ---------- */
+// Transition façon iPhone : la conversation glisse depuis la droite, la liste recule un peu derrière.
+// On anime « translate » (et pas « transform ») pour ne pas gêner la secousse du Wizz.
+let slideAnims = [], listScroll = 0;
+function slideChat(opening, done) {
+  slideAnims.forEach((a) => a.cancel()); slideAnims = [];
+  const c = $('chat');
+  if (!c.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return done?.();
+  const opt = { duration: opening ? 380 : 320, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: opening ? 'none' : 'forwards' };
+  const main = c.animate({ translate: opening ? ['100%', '0px'] : ['0px', '100%'] }, opt);
+  // Éléments un par un : bouger #app entier décrocherait la barre d'onglets, qui est fixe.
+  const back = [...$('app').children].map((el) => el.animate({ translate: opening ? ['0px', '-22vw'] : ['-22vw', '0px'] }, opt));
+  slideAnims = [main, ...back];
+  main.onfinish = () => { done?.(); slideAnims.forEach((a) => a.cancel()); slideAnims = []; };
+}
+// Fige la page derrière sans la faire sauter en haut, et retrouve sa place au retour.
+function lockPage(on) {
+  const root = document.documentElement, b = document.body;
+  if (on === root.classList.contains('chat-open')) return;
+  if (on) listScroll = window.scrollY;
+  root.classList.toggle('chat-open', on);
+  b.style.top = on && listScroll ? `-${listScroll}px` : '';
+  b.style.height = on && listScroll ? `calc(100% + ${listScroll}px)` : '';
+  if (!on) window.scrollTo(0, listScroll);
+}
+
 function renderChatHead() {
   const p = profileOf(openChat); if (!p) return;
   const st = liveStatus(p.id);
@@ -1123,12 +1148,14 @@ function renderChatHead() {
 async function openConversation(id) {
   if (DEMO) return toast('Wizbo', 'Mode démo : connecte-toi pour discuter avec tes amis.');
   openChat = id; unread.delete(id); renderContacts();
-  $('chat').classList.remove('hidden');
-  document.documentElement.classList.add('chat-open');
+  const c = $('chat'), slide = c.classList.contains('hidden') || c.inert; // déjà ouverte (notification) : pas de glissement
+  c.inert = false; c.classList.remove('hidden');
+  lockPage(true);
+  if (slide) slideChat(true);
   fitChat();
   $('typing').textContent = ''; $('messages').innerHTML = '<div class="day">Chargement…</div>';
   renderChatHead();
-  if (!isMobile()) inputEl.focus();
+  if (!isMobile()) inputEl.focus({ preventScroll: true });
   if (!outChannels.has(id)) { const ch = sb.channel(`wz-user-${id}`); ch.subscribe(); outChannels.set(id, ch); }
   const { data } = await sb.from('wz_messages').select('*')
     .or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`)
@@ -1368,10 +1395,13 @@ $('viewer').onclick = () => $('viewer').classList.add('hidden');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('viewer').classList.add('hidden'); });
 
 function closeChat() {
-  const wasHidden = hidden.has(openChat);
+  const c = $('chat'), toHidden = hidden.has(openChat) && hiddenOpen;
   openChat = null;
-  if (wasHidden && hiddenOpen) setTimeout(() => openSheet('hidden')); $('chat').classList.add('hidden'); closePanel();
-  document.documentElement.classList.remove('chat-open');
+  closePanel(); inputEl.blur(); c.inert = true; // plus aucun appui pendant le glissement
+  lockPage(false);
+  const done = () => { c.classList.add('hidden'); c.inert = false; };
+  if (toHidden) { slideAnims.forEach((a) => a.cancel()); slideAnims = []; done(); setTimeout(() => openSheet('hidden')); }
+  else slideChat(false, done);
   if (currentTab === 'convs') loadConversations();
 }
 $('chat-back').onclick = closeChat;
@@ -1381,7 +1411,7 @@ $('chat-back').onclick = closeChat;
 let fullH = 0; // hauteur de l'écran sans clavier
 function fitChat() {
   const vv = window.visualViewport, c = $('chat');
-  if (c.classList.contains('hidden')) return;
+  if (c.classList.contains('hidden') || c.inert) return;
   const box = $('messages'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   // Selon la version d'iOS, c'est la zone visible, la fenêtre ou le document qui rétrécit avec le clavier.
   const h = Math.min(vv?.height ?? Infinity, window.innerHeight, document.documentElement.clientHeight);

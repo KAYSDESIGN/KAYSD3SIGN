@@ -709,6 +709,8 @@ html, body { overscroll-behavior: none; }
 html.chat-open, html.chat-open body { overflow: hidden; height: 100%; }
 html.chat-open body { position: fixed; inset: 0; width: 100%; }
 .chat { top: 0; }
+.chat { box-shadow: -10px 0 30px rgba(40, 50, 110, 0.18); } /* ombre sur la liste pendant le glissement */
+.chat[inert] { pointer-events: none; }
 
 /* GIF */
 .gif-box { display: flex; flex-direction: column; gap: 6px; }
